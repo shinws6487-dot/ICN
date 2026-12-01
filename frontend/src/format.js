@@ -44,7 +44,7 @@ export const METRICS = [
     unit: '°',
     moment: 'release',
     threshold: 4,
-    help: '릴리스 순간 어깨→손목 선이 수평에서 올라간 각도예요.',
+    help: '릴리스 순간 어깨→손목 선이 수평에서 올라간 각도예요. 손목이 어깨보다 낮으면 음수예요.',
   },
 ]
 
@@ -55,6 +55,14 @@ export const TAGS = {
 }
 
 export const handLabel = (hand) => (hand === 'L' ? '좌투' : '우투')
+
+// 투구폼: 분석할 때 팔 높이로 자동 판별해요 (backend/app/analysis.py 의 ARM_STYLES 와 같은 이름).
+// 투구폼 판별 전에 만든 예전 기록은 값이 없어요.
+export const ARM_STYLES = { over: '오버핸드', three_quarter: '쓰리쿼터', side: '사이드암', under: '언더핸드' }
+export const armStyleLabel = (key) => ARM_STYLES[key] ?? null
+
+// "직구 · 사이드암"처럼 구종 뒤에 투구폼을 붙여요.
+export const pitchLabel = (a) => [a.pitch_type, armStyleLabel(a.arm_style)].filter(Boolean).join(' · ')
 
 export function formatDate(iso) {
   const d = new Date(iso)

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { createPost, listAnalyses, listGroups } from '../api.js'
 import { ErrorBox, Loading, PageHeader } from '../components/Common.jsx'
-import { formatDate } from '../format.js'
+import { formatDate, pitchLabel } from '../format.js'
 
 // 글쓰기: 어느 팀에, 어떤 투구 기록을, 무슨 말과 함께 올릴지 골라요.
 export default function NewPost() {
@@ -109,7 +109,7 @@ export default function NewPost() {
                 <span className="tiny">
                   {formatDate(a.created_at)}
                   <br />
-                  {a.pitch_type}
+                  {pitchLabel(a)}
                 </span>
               </button>
             ))}

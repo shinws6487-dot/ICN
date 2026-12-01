@@ -10,6 +10,8 @@ v0은 규칙 기반이에요. "정답 폼"을 정해 주지 않고, 지난 기�
 """
 from __future__ import annotations
 
+from .analysis import ARM_STYLES
+
 METRIC_INFO = {
     "stride_pct": {"label": "보폭", "unit": "%", "threshold": 3.0},
     "hip_shoulder_sep": {"label": "상·하체 분리 각도", "unit": "°", "threshold": 5.0},
@@ -46,7 +48,35 @@ def _card(tag: str, title: str, body: str, metric: str | None = None) -> dict:
     return {"tag": tag, "title": title, "body": body, "metric": metric}
 
 
-def build_feedback(cur: dict, prev: dict | None, quality: dict | None = None) -> list[dict]:
+def _ro(word: str) -> str:
+    """'사이드암으로', '오버핸드로'처럼 받침에 맞는 조사를 붙여요."""
+    code = ord(word[-1]) - 0xAC00
+    final = code % 28 if 0 <= code < 11172 else 0
+    return word + ("으로" if final not in (0, 8) else "로")   # 받침 없음·ㄹ 받침 → 로
+
+
+def arm_style_of(quality: dict | None) -> str | None:
+    """저장된 분석 결과에서 투구폼을 꺼내요. (투구폼 판별 전에 만든 기록은 None)"""
+    style = (quality or {}).get("arm_style")
+    return style if style in ARM_STYLES else None
+
+
+def style_change_card(cur_quality: dict | None, prev_quality: dict | None) -> dict | None:
+    """두 영상의 투구폼(오버핸드·사이드암·언더핸드)이 다르면 알려 주는 카드."""
+    cur, prev = arm_style_of(cur_quality), arm_style_of(prev_quality)
+    if cur is None or prev is None or cur == prev:
+        return None
+    p, c = ARM_STYLES[prev], ARM_STYLES[cur]
+    return _card("check", "투구폼이 달라 보여요",
+        f"자동으로 본 투구폼이 지난번 {p}에서 이번엔 {_ro(c)} 나왔어요. 팔 높이가 다르면 "
+        "다른 지표도 함께 달라지니, 같은 투구폼끼리 비교해야 변화를 정확히 볼 수 있어요. "
+        "일부러 바꾼 게 아니라면 촬영 각도가 지난번과 같은지도 확인해 주세요.", "arm_slot")
+
+
+def build_feedback(cur: dict, prev: dict | None, quality: dict | None = None,
+                   prev_quality: dict | None = None, include_warnings: bool = True) -> list[dict]:
+    """quality / prev_quality: 이번·이전 영상의 분석 정보 (투구폼, 촬영 주의사항).
+    include_warnings=False 면 촬영 주의사항 카드는 빼요 (비교 화면은 따로 보여 줘요)."""
     cards: list[dict] = []
 
     if prev is None:
@@ -57,6 +87,10 @@ def build_feedback(cur: dict, prev: dict | None, quality: dict | None = None) ->
             "무엇이 달라졌는지 비교해 드릴게요.",
         ))
     else:
+        style_card = style_change_card(quality, prev_quality)
+        if style_card:
+            cards.append(style_card)
+
         d = compute_deltas(cur, prev)
         unchanged = []
 
@@ -112,8 +146,9 @@ def build_feedback(cur: dict, prev: dict | None, quality: dict | None = None) ->
             names = ", ".join(METRIC_INFO[k]["label"] for k in unchanged)
             cards.append(_card("keep", "비슷하게 유지된 지표", f"지난번과 큰 차이가 없어요: {names}."))
 
-    for w in (quality or {}).get("warnings", []):
-        cards.append(_card("check", "촬영 확인", w))
+    if include_warnings:
+        for w in (quality or {}).get("warnings", []):
+            cards.append(_card("check", "촬영 확인", w))
 
     return cards
 
@@ -122,7 +157,7 @@ def build_comparison(before: dict, after: dict, before_quality=None, after_quali
                      same_hand: bool = True) -> dict:
     """비교 화면용: 지표 변화표 + 요약 + 다음에 확인할 것."""
     deltas = compute_deltas(after, before)
-    cards = build_feedback(after, before)
+    cards = build_feedback(after, before, after_quality, before_quality, include_warnings=False)
     notes = []
     if not same_hand:
         notes.append("우투와 좌투 영상을 비교하고 있어요. 같은 손으로 던진 영상끼리 비교해 주세요.")

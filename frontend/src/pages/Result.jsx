@@ -4,7 +4,7 @@ import { deleteAnalysis, getAnalysis } from '../api.js'
 import { AnalysisViewer, MetricGrid } from '../components/AnalysisViewer.jsx'
 import { Disclaimer, ErrorBox, FeedbackCard, Loading, PageHeader } from '../components/Common.jsx'
 import { ShareIcon } from '../components/Icons.jsx'
-import { formatDate, handLabel } from '../format.js'
+import { armStyleLabel, formatDate, handLabel, pitchLabel } from '../format.js'
 
 export default function Result() {
   const { id } = useParams()
@@ -43,12 +43,13 @@ export default function Result() {
   }
 
   const prev = a.previous
+  const armStyle = armStyleLabel(a.arm_style)
 
   return (
     <main className="page">
       <PageHeader
         title="분석 결과"
-        subtitle={`${formatDate(a.created_at)} · ${a.pitch_type} · ${handLabel(a.hand)}`}
+        subtitle={`${formatDate(a.created_at)} · ${pitchLabel(a)} · ${handLabel(a.hand)}`}
         right={
           <Link to={`/community/new?analysis=${a.id}`} className="icon-button" aria-label="팀에 공유하기">
             <ShareIcon size={20} />
@@ -64,6 +65,7 @@ export default function Result() {
           <section className="section">
             <h2>핵심 지표</h2>
             <MetricGrid metrics={a.metrics} previous={prev ? prev.metrics : null} onPick={setMoment} />
+            {armStyle && <ArmStyleNote label={armStyle} quality={a.quality} />}
           </section>
         </div>
       </div>
@@ -110,5 +112,25 @@ export default function Result() {
         <ErrorBox message={error} />
       </div>
     </main>
+  )
+}
+
+// 투구폼을 어떻게 정했는지 알려 줘요. ('오버핸드는 / 사이드암은'처럼 조사가 달라지지 않게 '투구폼: ○○' 꼴로 써요.)
+function ArmStyleNote({ label, quality }) {
+  const height = Math.round(quality.arm_height)
+  if (quality.arm_style_source === 'user') {
+    const auto = quality.arm_style_auto !== quality.arm_style ? armStyleLabel(quality.arm_style_auto) : null
+    return (
+      <p className="muted small">
+        직접 고른 투구폼: <strong>{label}</strong>.
+        {auto && ` 영상의 팔 높이(${height}°)로 자동으로 보면 ${auto}에 가까워요. 촬영 각도에 따라 다르게 나올 수 있어요.`}
+      </p>
+    )
+  }
+  return (
+    <p className="muted small">
+      자동으로 본 투구폼: <strong>{label}</strong> (팔 높이 {height}°). 공을 앞으로 휘두를 때 손목이 어깨보다 얼마나
+      높은지로 나눠요. 촬영 각도에 따라 다르게 나올 수 있어요.
+    </p>
   )
 }

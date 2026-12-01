@@ -123,6 +123,7 @@ def post_out(db: Session, p: Post, me: User, roles: dict[int, str], detail: bool
                 "id": a.id,
                 "created_at": iso(a.created_at),
                 "pitch_type": a.pitch_type,
+                "arm_style": (a.get("quality") or {}).get("arm_style"),
                 "hand": a.hand,
                 "thumbnail_url": frame_url((moments.get("foot_plant") or {}).get("image")),
                 "metrics": a.get("metrics"),

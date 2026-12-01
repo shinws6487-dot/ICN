@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { getComparison, listAnalyses } from '../api.js'
 import { Disclaimer, ErrorBox, FeedbackCard, Loading, MomentChips, PageHeader, TabBar } from '../components/Common.jsx'
 import { LayersIcon } from '../components/Icons.jsx'
-import { METRICS, formatDate, formatDelta, formatValue, momentLabel, shortDate } from '../format.js'
+import { METRICS, formatDate, formatDelta, formatValue, momentLabel, pitchLabel, shortDate } from '../format.js'
 
 export default function Compare() {
   const [params, setParams] = useSearchParams()
@@ -164,7 +164,7 @@ function PickBox({ label, tone, value, list, onChange }) {
       <select id={id} value={value ?? ''} onChange={onChange}>
         {list.map((a) => (
           <option key={a.id} value={a.id}>
-            {formatDate(a.created_at)} · {a.pitch_type}
+            {formatDate(a.created_at)} · {pitchLabel(a)}
           </option>
         ))}
       </select>
