@@ -1,0 +1,13 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# 서버 데이터 (업로드 영상, DB) — 개인 영상이 깃허브에 올라가지 않게
+backend/data/
+backend/models/*.task
+
+# Node
+node_modules/
+frontend/dist/
