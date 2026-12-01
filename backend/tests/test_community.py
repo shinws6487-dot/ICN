@@ -179,8 +179,49 @@ def test_failure_limiter_forgets_old_failures(monkeypatch):
     now = [1000.0]
     monkeypatch.setattr(ratelimit.time, "monotonic", lambda: now[0])
     lim = ratelimit.FailureLimiter(max_failures=2, window_seconds=60)
-    lim.add_failure("k")
-    lim.add_failure("k")
-    assert lim.retry_after("k") > 0
-    now[0] += 61                     # 1분이 지나면 다시 시도할 수 있어요
-    assert lim.retry_after("k") == 0
+    assert lim.try_attempt("k") == 0
+    assert lim.try_attempt("k") == 0
+    assert lim.try_attempt("k") > 0          # 2번 틀렸으니 막혀요
+    now[0] += 61                             # 1분이 지나면 다시 시도할 수 있어요
+    assert lim.try_attempt("k") == 0
+
+
+def test_correct_codes_do_not_count_as_failures():
+    """맞는 코드로 들어가면 미리 적어 둔 실패가 지워져야 해요."""
+    from app.ratelimit import FailureLimiter
+    lim = FailureLimiter(max_failures=2, window_seconds=60)
+    for _ in range(5):
+        assert lim.try_attempt("k") == 0
+        lim.forgive("k")                     # 매번 맞았다고 치면 절대 안 막혀요
+
+
+def test_simultaneous_guesses_cannot_slip_through():
+    """요청 50개를 동시에 보내도 정확히 한도(10번)만 통과해야 해요."""
+    import threading
+    from app.ratelimit import FailureLimiter
+    lim = FailureLimiter(max_failures=10, window_seconds=60)
+    passed = []
+    start = threading.Barrier(50)
+
+    def guess():
+        start.wait()                         # 50개가 한꺼번에 출발
+        if lim.try_attempt("attacker") == 0:
+            passed.append(1)
+
+    threads = [threading.Thread(target=guess) for _ in range(50)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(passed) == 10
+
+
+def test_client_ip_key_groups_ipv6_and_skips_proxy_addresses():
+    from app.ratelimit import client_ip_key
+    # IPv6: 같은 회선(/64) 안에서 주소를 바꿔도 같은 사람으로 봐요.
+    assert client_ip_key("2a00:1450:1:2::1") == client_ip_key("2a00:1450:1:2:ffff::9")
+    assert client_ip_key("2a00:1450:1:2::1") != client_ip_key("2a00:1450:1:3::1")
+    # 프록시·내부 주소로는 막지 않아요 (모든 사용자가 같이 막히니까요).
+    for host in ("127.0.0.1", "::1", "10.0.0.5", "192.168.0.10", "::ffff:127.0.0.1", None):
+        assert client_ip_key(host) is None, host
+    assert client_ip_key("8.8.8.8") == "ip:8.8.8.8"
