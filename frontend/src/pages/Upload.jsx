@@ -1,0 +1,174 @@
+import { useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { uploadAnalysis } from '../api.js'
+import { ErrorBox, PageHeader } from '../components/Common.jsx'
+import { CameraIcon, UploadIcon } from '../components/Icons.jsx'
+
+const PITCH_TYPES = ['직구', '커브', '슬라이더', '체인지업', '기타']
+const MAX_MB = 200
+
+export default function Upload() {
+  const navigate = useNavigate()
+  const inputRef = useRef(null)
+  const cameraRef = useRef(null)
+  const [file, setFile] = useState(null)
+  const [previewUrl, setPreviewUrl] = useState('')
+  const [hand, setHand] = useState('R')
+  const [pitchType, setPitchType] = useState('직구')
+  const [memo, setMemo] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [progress, setProgress] = useState(0)
+  const [error, setError] = useState('')
+
+  // 미리보기 주소는 다 쓰고 나면 정리해요 (메모리 낭비 방지).
+  useEffect(() => () => previewUrl && URL.revokeObjectURL(previewUrl), [previewUrl])
+
+  function pickFile(e) {
+    const f = e.target.files?.[0]
+    if (!f) return
+    if (f.size > MAX_MB * 1024 * 1024) {
+      setError(`영상은 ${MAX_MB}MB 이하만 올릴 수 있어요.`)
+      return
+    }
+    setError('')
+    setFile(f)
+    setPreviewUrl(URL.createObjectURL(f))
+  }
+
+  async function submit(e) {
+    e.preventDefault()
+    if (!file) return
+    setUploading(true)
+    setError('')
+    try {
+      const created = await uploadAnalysis({ file, hand, pitchType, memo }, setProgress)
+      navigate(`/analyzing/${created.id}`)
+    } catch (err) {
+      setError(err.message)
+      setUploading(false)
+    }
+  }
+
+  return (
+    <main className="page">
+      <PageHeader title="새 투구 영상" />
+
+      <form onSubmit={submit} className="stack">
+        <section className="card guide">
+          <h2>이렇게 찍어 주세요</h2>
+          <div className="guide-body">
+            <svg width="112" height="84" viewBox="0 0 96 72" fill="none" role="img" aria-label="투수 옆에서 촬영하는 위치 그림" className="guide-art">
+              <rect x="4" y="54" width="88" height="4" rx="2" fill="#B9BFB3" />
+              <circle cx="62" cy="16" r="5" stroke="#121826" strokeWidth="2" />
+              <path d="M62 21v16l-10 17M62 37l12 17M62 26l-12-6M62 26l14 4" stroke="#121826" strokeWidth="2" strokeLinecap="round" />
+              <rect x="8" y="22" width="16" height="12" rx="2" stroke="#1F5FBF" strokeWidth="2" />
+              <path d="M24 28h22" stroke="#1F5FBF" strokeWidth="1.6" strokeDasharray="3 3" />
+            </svg>
+            <ul>
+              <li>투수 옆(측면)에서 촬영</li>
+              <li>머리부터 발끝까지 화면 안에</li>
+              <li>휴대폰은 고정, 슬로모션 권장</li>
+              <li>비교할 영상은 같은 자리에서</li>
+            </ul>
+          </div>
+        </section>
+
+        {/* 앨범에서 고르기 / 바로 촬영하기 (capture: 휴대폰 뒤쪽 카메라를 바로 열어요) */}
+        <input ref={inputRef} id="video" type="file" accept="video/*" onChange={pickFile} className="visually-hidden" />
+        <input
+          ref={cameraRef}
+          id="video-camera"
+          type="file"
+          accept="video/*"
+          capture="environment"
+          onChange={pickFile}
+          className="visually-hidden"
+        />
+        {file ? (
+          <div className="card preview">
+            <video src={previewUrl} controls playsInline muted className="preview-video" />
+            <div className="preview-row">
+              <span className="small">
+                {file.name} · {(file.size / 1024 / 1024).toFixed(1)}MB
+              </span>
+              <button type="button" className="text-button" onClick={() => inputRef.current?.click()}>
+                다시 고르기
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid-2 pick-source">
+            <label htmlFor="video-camera" className="dropzone">
+              <CameraIcon size={30} />
+              <strong>바로 촬영</strong>
+              <span className="muted tiny">뒤쪽 카메라가 열려요</span>
+            </label>
+            <label htmlFor="video" className="dropzone">
+              <UploadIcon size={30} />
+              <strong>앨범에서 선택</strong>
+              <span className="muted tiny">MP4·MOV · 20초 이내</span>
+            </label>
+          </div>
+        )}
+
+        <fieldset className="field">
+          <legend>던지는 손</legend>
+          <div className="grid-2">
+            {[
+              ['R', '우투'],
+              ['L', '좌투'],
+            ].map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                className={`toggle ${hand === v ? 'toggle-on' : ''}`}
+                aria-pressed={hand === v}
+                onClick={() => setHand(v)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="field">
+          <legend>구종</legend>
+          <div className="chips">
+            {PITCH_TYPES.map((p) => (
+              <button
+                key={p}
+                type="button"
+                className={`chip chip-lg ${pitchType === p ? 'chip-on' : ''}`}
+                aria-pressed={pitchType === p}
+                onClick={() => setPitchType(p)}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="field">
+          <label htmlFor="memo">메모 (선택)</label>
+          <input
+            id="memo"
+            type="text"
+            maxLength={200}
+            value={memo}
+            onChange={(e) => setMemo(e.target.value)}
+            placeholder="예: 투구 수 40개째, 어깨 약간 뻐근함"
+          />
+        </div>
+
+        <ErrorBox message={error} />
+
+        <div className="bottom-actions">
+          <span className="muted small center">영상은 분석에만 쓰이고, 언제든 삭제할 수 있어요</span>
+          <button type="submit" className="primary-button" disabled={!file || uploading}>
+            {uploading ? `올리는 중… ${Math.round(progress * 100)}%` : '분석 시작'}
+          </button>
+        </div>
+      </form>
+    </main>
+  )
+}
