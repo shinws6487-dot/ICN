@@ -8,6 +8,7 @@ from sqlmodel import Session, select
 
 from .. import worker
 from ..access import require_own_analysis
+from ..analysis import ARM_STYLES
 from ..config import ALLOWED_EXTENSIONS, FRAME_DIR, MAX_UPLOAD_MB, VIDEO_DIR
 from ..db import get_session
 from ..feedback import build_comparison
@@ -26,6 +27,7 @@ async def create_analysis(
     video: UploadFile = File(..., description="투구 영상 (측면 촬영)"),
     hand: str = Form("R"),
     pitch_type: str = Form("직구"),
+    arm_style: str = Form("auto", description="투구폼: auto / over / three_quarter / side / under"),
     memo: str = Form(""),
     user: User = Depends(current_user),
     db: Session = Depends(get_session),
@@ -37,6 +39,8 @@ async def create_analysis(
         raise HTTPException(400, "던지는 손은 R(우투) 또는 L(좌투)이에요.")
     if pitch_type not in PITCH_TYPES:
         raise HTTPException(400, f"구종은 {', '.join(PITCH_TYPES)} 중 하나예요.")
+    if arm_style != "auto" and arm_style not in ARM_STYLES:
+        raise HTTPException(400, f"투구폼은 자동, {', '.join(ARM_STYLES.values())} 중 하나예요.")
     if len(memo) > 200:
         raise HTTPException(400, "메모는 200자 이내로 써 주세요.")
 
@@ -55,7 +59,7 @@ async def create_analysis(
             f.write(chunk)
 
     a = Analysis(user_id=user.id, video_file=stored, hand=hand, pitch_type=pitch_type,
-                 memo=memo.strip())
+                 chosen_arm_style=arm_style, memo=memo.strip())
     db.add(a)
     db.commit()
     db.refresh(a)

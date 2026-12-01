@@ -5,7 +5,7 @@ import { AnalysisViewer, MetricGrid } from '../components/AnalysisViewer.jsx'
 import { Avatar, ErrorBox, Loading, PageHeader, RoleBadge } from '../components/Common.jsx'
 import { CommentIcon } from '../components/Icons.jsx'
 import { LikeButton, PostAuthor } from '../components/PostCard.jsx'
-import { MOMENTS, formatDate, handLabel, momentLabel, timeAgo } from '../format.js'
+import { MOMENTS, formatDate, handLabel, momentLabel, pitchLabel, timeAgo } from '../format.js'
 
 // 게시글 하나: 공유한 투구(장면·지표) + 댓글. 댓글은 특정 장면을 골라서 달 수 있어요.
 export default function PostDetail() {
@@ -59,7 +59,7 @@ export default function PostDetail() {
           <div className="split">
             <div className="split-main">
               <p className="small strong">
-                {formatDate(a.created_at)} · {a.pitch_type} · {handLabel(a.hand)}
+                {formatDate(a.created_at)} · {pitchLabel(a)} · {handLabel(a.hand)}
               </p>
               <AnalysisViewer analysis={a} moment={moment} onMomentChange={setMoment} />
             </div>

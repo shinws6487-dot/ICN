@@ -39,6 +39,18 @@ ANKLE_H = 0.08                      # 서 있을 때 발목 높이
 N60 = 110                           # 동작 길이 (60fps 기준 110프레임 ≈ 1.8초)
 RELEASE_F60 = 73                    # 공을 놓는 순간 (정답)
 
+# 투구폼(팔 높이)별 차이. 기본 동작(오버핸드)의 던지는 팔 궤적을, 던지는 어깨를 중심으로
+# '몸통 앞-뒤 축' 둘레로 돌려서 낮춰요. (포수 쪽에서 보면 팔이 시계 방향으로 내려가요)
+#   arm_drop  팔을 내리는 각도(°). 오버핸드 0, 쓰리쿼터는 비스듬히, 사이드암은 어깨 높이,
+#             언더핸드는 어깨 아래까지
+#   lean      릴리스 무렵 몸통을 더 숙이는 각도(°). 언더핸드는 허리를 많이 숙여요
+ARM_STYLES = {
+    "over": {"arm_drop": 0.0, "lean": 0.0},
+    "three_quarter": {"arm_drop": 25.0, "lean": 0.0},
+    "side": {"arm_drop": 60.0, "lean": 5.0},
+    "under": {"arm_drop": 115.0, "lean": 15.0},
+}
+
 # 색 (OpenCV 는 BGR 순서)
 SKIN = (120, 160, 205)
 JERSEY = (232, 232, 228)
@@ -54,8 +66,10 @@ EYE = (40, 30, 30)
 # ---------------------------------------------------------------------------
 # 동작 '열쇠 장면' (f60 프레임, 값). 그 사이는 자연스럽게 이어 줘요.
 # ---------------------------------------------------------------------------
-def _keys(stride: float, separation: float) -> dict[str, list]:
+def _keys(stride: float, separation: float, arm_style: str = "over") -> dict[str, list]:
     plant_x = -0.15 + stride * HEIGHT   # 앞발 착지 위치 (뒷발은 x=-0.15)
+    style = ARM_STYLES[arm_style]
+    drop, extra = style["arm_drop"], style["lean"]
     return {
         # 골반 중심 위치. 다리가 안 닿으면 _pose_at 에서 자동으로 낮춰요.
         "pelvis": [(0, (0, 0.95, 0)), (15, (0, 0.95, 0)), (40, (-0.04, 0.96, 0)), (50, (0.15, 0.90, 0)),
@@ -66,7 +80,10 @@ def _keys(stride: float, separation: float) -> dict[str, list]:
         "trunk_yaw": [(0, 0), (15, 0), (40, -25), (55, -15), (62, 30 - separation), (66, 25), (70, 60),
                       (73, 90), (85, 125), (110, 125)],
         # 몸통이 포수 쪽으로 숙여진 각도
-        "lean": [(0, 0), (40, -5), (62, 0), (70, 10), (73, 25), (85, 45), (110, 40)],
+        "lean": [(0, 0), (40, -5), (62, extra / 2), (70, 10 + extra), (73, 25 + extra), (85, 45 + extra),
+                 (110, 40 + extra)],
+        # 팔을 내리는 각도: 팔을 뒤로 빼기 시작할 때부터 내려서, 릴리스 뒤 팔로스루에서 다시 풀어요.
+        "arm_drop": [(0, 0), (42, 0), (52, drop), (78, drop), (92, 0), (110, 0)],
         # 앞발목 (우투 → 왼발): 들었다가 앞으로 내딛어요
         "lead_ankle": [(0, (0.15, ANKLE_H, 0)), (15, (0.15, ANKLE_H, 0)), (25, (0.10, 0.25, 0.05)),
                        (40, (0.0, 0.45, 0.10)), (50, (0.45, 0.35, 0.05)), (57, (plant_x - 0.12, 0.15, 0.03)),
@@ -195,7 +212,17 @@ def _pose_at(t, tr, f60: float) -> Body:
     def local_dir(v):
         return v[0] * right + v[1] * up + v[2] * fwd
 
-    r_el, r_wr = two_bone_ik(r_sh, local(g("throw_wrist")), UPPER_ARM, FOREARM, local_dir(g("throw_elbow_hint")))
+    # 투구폼별로 던지는 팔을 낮춰요: 어깨 기준 (오른쪽, 위) 성분을 앞-뒤 축 둘레로 돌려요.
+    drop = math.radians(g("arm_drop")[0])
+    c, s = math.cos(drop), math.sin(drop)
+
+    def lower(v, about_shoulder=True):
+        off = SHOULDER_HALF if about_shoulder else 0.0
+        r, u = v[0] - off, v[1]
+        return np.array([off + r * c + u * s, -r * s + u * c, v[2]])
+
+    r_el, r_wr = two_bone_ik(r_sh, local(lower(g("throw_wrist"))), UPPER_ARM, FOREARM,
+                             local_dir(lower(g("throw_elbow_hint"), about_shoulder=False)))
     l_el, l_wr = two_bone_ik(l_sh, local(g("glove_wrist")), UPPER_ARM, FOREARM, local_dir(g("glove_elbow_hint")))
     l_kn, l_an = two_bone_ik(l_hip, la, THIGH, SHANK, _unit(g("lead_knee_hint")))
     r_kn, r_an = two_bone_ik(r_hip, ba, THIGH, SHANK, _unit(g("back_knee_hint")))
@@ -416,6 +443,7 @@ class PitchSpec:
     hand: str = "R"
     stride: float = 0.75        # 보폭 (키 대비)
     separation: float = 35.0    # 발 착지 때 골반과 어깨가 비틀린 각도(°)
+    arm_style: str = "over"     # 투구폼: over 오버핸드, three_quarter 쓰리쿼터, side 사이드암, under 언더핸드
     fps: float = 60.0
     camera_yaw: float = 0.0     # 카메라를 포수 쪽으로 돌린 각도(°)
     width: int = 1280
@@ -423,7 +451,7 @@ class PitchSpec:
 
 
 def make_bodies(spec: PitchSpec) -> list[Body]:
-    t, tr = _tracks(_keys(spec.stride, spec.separation))
+    t, tr = _tracks(_keys(spec.stride, spec.separation, spec.arm_style))
     n = int(N60 * spec.fps / 60)
     return [_pose_at(t, tr, i * 60 / spec.fps) for i in range(n)]
 

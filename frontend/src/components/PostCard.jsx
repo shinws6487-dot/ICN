@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { toggleLike } from '../api.js'
 import { Avatar, RoleBadge } from './Common.jsx'
 import { CommentIcon, HeartIcon } from './Icons.jsx'
-import { METRICS, formatDate, formatValue, handLabel, timeAgo } from '../format.js'
+import { METRICS, formatDate, formatValue, handLabel, pitchLabel, timeAgo } from '../format.js'
 
 export function PostAuthor({ post }) {
   return (
@@ -58,7 +58,7 @@ export default function PostCard({ post, onChange }) {
             {a.thumbnail_url && <img src={a.thumbnail_url} alt="공유한 투구의 발 착지 장면" />}
             <div className="post-analysis-info">
               <span className="small strong">
-                {formatDate(a.created_at)} · {a.pitch_type} · {handLabel(a.hand)}
+                {formatDate(a.created_at)} · {pitchLabel(a)} · {handLabel(a.hand)}
               </span>
               <div className="mini-metrics">
                 {METRICS.map((m) => (

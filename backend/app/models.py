@@ -49,6 +49,9 @@ class Analysis(SQLModel, table=True):
     video_file: Optional[str] = None      # data/videos 안의 파일 이름
     hand: str = "R"                       # "R" 우투, "L" 좌투
     pitch_type: str = "직구"
+    # 업로드할 때 고른 투구폼: auto 자동 판별, over 오버핸드, three_quarter 쓰리쿼터,
+    # side 사이드암, under 언더핸드. (분석 결과의 투구폼은 quality_json 의 arm_style)
+    chosen_arm_style: str = "auto"
     memo: str = ""
 
     # 진행 상태

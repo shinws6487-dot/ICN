@@ -4,7 +4,7 @@ import { getAnalysis, listAnalyses } from '../api.js'
 import { useAuth } from '../auth.jsx'
 import { ErrorBox, Loading, TabBar } from '../components/Common.jsx'
 import { ArrowRight, CameraIcon, ChevronRight } from '../components/Icons.jsx'
-import { METRICS, formatDate, formatDelta, shortDate } from '../format.js'
+import { METRICS, formatDate, formatDelta, pitchLabel, shortDate } from '../format.js'
 
 const STATUS = {
   done: { label: '분석 완료', className: 'badge badge-done' },
@@ -134,7 +134,7 @@ function AnalysisRow({ a }) {
       )}
       <span className="row-text">
         <strong>
-          {a.pitch_type}
+          {pitchLabel(a)}
           {a.memo ? ` · ${a.memo}` : ''}
         </strong>
         <span className="muted small">

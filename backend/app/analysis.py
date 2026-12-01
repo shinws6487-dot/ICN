@@ -13,7 +13,14 @@
 - stride_pct       보폭(키 대비 %)         발 착지 순간 두 발목 사이 거리 ÷ 키
 - hip_shoulder_sep 상·하체 분리 각도(°)    발 착지 순간 골반 선과 어깨 선이 비틀린 각도 (3D 추정)
 - trunk_tilt       몸통 앞 기울기(°)       릴리스 순간 골반→어깨 선이 수직에서 앞으로 기운 각도
-- arm_slot         팔 각도(°)              릴리스 순간 어깨→손목 선이 수평에서 올라간 각도
+- arm_slot         팔 각도(°)              릴리스 순간 어깨→손목 선이 수평에서 올라간 각도 (아래면 음수)
+
+투구폼 (arm_style)
+- over 오버핸드 / three_quarter 쓰리쿼터 / side 사이드암 / under 언더핸드
+- 업로드할 때 직접 고르면 그 값을 써요.
+- '자동'이면 공을 앞으로 휘두르는 구간(팔 최대 젖힘 → 릴리스) 동안 손목이 던지는 어깨보다
+  얼마나 높은지(팔 높이 각도, arm_height)의 평균으로 나눠요. 자세한 기준은 classify_arm_style.
+- 직접 골랐을 때도 자동 판별 결과(arm_style_auto)는 참고용으로 남겨요.
 """
 from __future__ import annotations
 
@@ -35,6 +42,16 @@ L_ANKLE, R_ANKLE = 27, 28
 
 MOMENT_KEYS = ["leg_lift", "foot_plant", "max_er", "release"]
 METRIC_KEYS = ["stride_pct", "hip_shoulder_sep", "trunk_tilt", "arm_slot"]
+
+# 투구폼 이름 (화면에도 같은 이름을 써요: frontend/src/format.js)
+ARM_STYLES = {"over": "오버핸드", "three_quarter": "쓰리쿼터", "side": "사이드암", "under": "언더핸드"}
+# 팔 높이 각도(°) 기준. 3D 마네킹으로 팔을 조금씩 내려 가며 정했어요 (tests/test_arm_styles.py).
+#   28° 이상 → 오버핸드, 10°~28° → 쓰리쿼터, -12°~10° → 사이드암, -12° 이하 → 언더핸드
+# 기준선은 마네킹의 네 가지 폼(60fps·30fps·카메라 15°·좌투) 값들 사이 한가운데쯤이에요.
+OVERHAND_MIN = 28.0
+THREE_QUARTER_MIN = 10.0
+UNDERHAND_MAX = -12.0
+ARM_LENGTH_RATIO = 0.32   # 어깨~손목 길이 ≈ 키의 32%
 
 
 class AnalysisError(Exception):
@@ -298,7 +315,9 @@ def compute_metrics(
 
     sh = img[rel, sides.throw_shoulder]
     wr = img[rel, sides.throw_wrist]
-    slot = math.degrees(math.atan2(sh[1] - wr[1], direction * (wr[0] - sh[0])))
+    # 앞뒤 거리는 크기만 써요. 언더핸드처럼 손목이 어깨보다 뒤에 있어도 각도가
+    # -90°~90° 안에 머물러요. (손목이 앞에 있는 보통 경우는 예전 계산과 값이 같아요)
+    slot = math.degrees(math.atan2(sh[1] - wr[1], abs(wr[0] - sh[0])))
 
     return {
         "stride_pct": _round(stride),
@@ -306,6 +325,33 @@ def compute_metrics(
         "trunk_tilt": _round(tilt),
         "arm_slot": _round(slot),
     }
+
+
+# ---------------------------------------------------------------------------
+# 투구폼 (오버핸드 / 사이드암 / 언더핸드)
+# ---------------------------------------------------------------------------
+def arm_height(img: np.ndarray, sides: Sides, moments: dict, body_h: float) -> float:
+    """팔 최대 젖힘 → 릴리스 동안 손목이 던지는 어깨보다 얼마나 높은지(°)의 평균.
+
+    손목 높이 차이 ÷ 팔 길이 = sin(팔 높이 각도). 화면의 '세로' 좌표만 써요.
+    옆에서 찍으면 사이드암은 팔을 카메라 쪽으로 뻗어서 앞뒤 거리는 믿기 어렵지만,
+    높낮이는 그대로 보여요. 릴리스 한 장면만 보면 프레임 하나 차이로 값이 크게 흔들려서
+    공을 앞으로 휘두르는 구간 전체의 평균을 써요.
+    """
+    frames = np.arange(moments["max_er"], moments["release"] + 1)
+    rise = img[frames, sides.throw_shoulder, 1] - img[frames, sides.throw_wrist, 1]   # 위로 갈수록 +
+    ratio = np.clip(rise / (ARM_LENGTH_RATIO * body_h), -1, 1)
+    return float(np.degrees(np.arcsin(ratio)).mean())
+
+
+def classify_arm_style(height: float) -> str:
+    if height >= OVERHAND_MIN:
+        return "over"
+    if height >= THREE_QUARTER_MIN:
+        return "three_quarter"
+    if height <= UNDERHAND_MAX:
+        return "under"
+    return "side"
 
 
 # ---------------------------------------------------------------------------
@@ -330,7 +376,8 @@ def prepare(seq: PoseSequence) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict
     return img, world, vis, swaps
 
 
-def analyze(seq: PoseSequence, hand: str) -> dict:
+def analyze(seq: PoseSequence, hand: str, arm_style: str = "auto") -> dict:
+    """arm_style: 업로드할 때 고른 투구폼. 'auto'(또는 모르는 값)면 영상에서 판별한 값을 써요."""
     n = seq.n_frames
     detected_rate = float(seq.detected.mean()) if n else 0.0
     if n < max(10, int(seq.fps * 0.7)):
@@ -343,6 +390,9 @@ def analyze(seq: PoseSequence, hand: str) -> dict:
 
     moments, direction, body_h, warnings = find_moments(img, sides, seq.fps)
     metrics = compute_metrics(img, world, sides, moments, direction, body_h)
+    height = arm_height(img, sides, moments, body_h)
+    auto_style = classify_arm_style(height)
+    chosen = arm_style in ARM_STYLES
 
     key_vis = vis[list(moments.values())][:, KEY_JOINTS]
     mean_vis = float(np.mean(key_vis))
@@ -361,6 +411,11 @@ def analyze(seq: PoseSequence, hand: str) -> dict:
             "key_visibility": round(mean_vis, 2),
             "direction": direction,
             "body_height_px": round(body_h, 1),
+            # 투구폼: 직접 고른 값이 있으면 그 값, 없으면 자동 판별 결과
+            "arm_style": arm_style if chosen else auto_style,
+            "arm_style_source": "user" if chosen else "auto",
+            "arm_style_auto": auto_style,          # 자동 판별 결과 (직접 골라도 참고용으로 남겨요)
+            "arm_height": _round(height),          # 자동 판별의 근거 (팔 높이 각도)
             # 좌우 뒤바뀜을 바로잡은 프레임 수 (화면에는 안 보이고, 정확도 점검용이에요)
             "swap_fixed_frames": int(np.any(list(swaps.values()), axis=0).sum()),
             "warnings": warnings,

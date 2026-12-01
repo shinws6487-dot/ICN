@@ -31,6 +31,11 @@ def analysis_summary(a: Analysis) -> dict:
         "created_at": iso(a.created_at),
         "hand": a.hand,
         "pitch_type": a.pitch_type,
+        # 투구폼 over / three_quarter / side / under. 분석이 끝나면 결과 값(직접 고른 값 또는 자동 판별),
+        # 분석 전이면 업로드할 때 고른 값, '자동'으로 올리고 아직 분석 중이면 None
+        "arm_style": (a.get("quality") or {}).get("arm_style")
+                     or (a.chosen_arm_style if a.chosen_arm_style != "auto" else None),
+        "chosen_arm_style": a.chosen_arm_style,
         "memo": a.memo,
         "status": a.status,
         "progress": a.progress,

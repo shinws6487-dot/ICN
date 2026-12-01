@@ -43,12 +43,13 @@ export const deleteAnalysis = (id) => request(`/api/analyses/${id}`, { method: '
 export const getComparison = (before, after) => request(`/api/compare?before=${before}&after=${after}`)
 
 // 영상 업로드는 진행률을 보여 주려고 XMLHttpRequest 를 써요 (fetch 는 업로드 진행률을 못 알려 줘요).
-export function uploadAnalysis({ file, hand, pitchType, memo }, onProgress) {
+export function uploadAnalysis({ file, hand, pitchType, armStyle, memo }, onProgress) {
   return new Promise((resolve, reject) => {
     const form = new FormData()
     form.append('video', file)
     form.append('hand', hand)
     form.append('pitch_type', pitchType)
+    form.append('arm_style', armStyle)
     form.append('memo', memo)
 
     const xhr = new XMLHttpRequest()

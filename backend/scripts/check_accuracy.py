@@ -14,9 +14,10 @@
 
 정답 파일(labels.json) 모양 — 리포트 맨 아래에 지금 결과로 채운 틀이 있어서 복사해 고치면 돼요.
   {
-    "pitch1.mp4": {"hand": "R", "leg_lift": 41, "foot_plant": 63, "max_er": 70, "release": 73}
+    "pitch1.mp4": {"hand": "R", "arm_style": "side", "leg_lift": 41, "foot_plant": 63, "max_er": 70, "release": 73}
   }
   모르는 순간은 null 로 두면 비교에서 빠져요.
+  arm_style(투구폼)은 over 오버핸드 / three_quarter 쓰리쿼터 / side 사이드암 / under 언더핸드. 적어 두면 자동 판별과 비교해요.
 
 관절 인식은 오래 걸려서 결과를 data/accuracy/cache 에 저장해 둬요.
 analysis.py 를 고친 뒤 다시 돌리면 인식은 건너뛰고 몇 초 만에 리포트가 나와요.
@@ -38,7 +39,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.accuracy import (DEFAULT_TOLERANCE_MS, compare_to_labels, find_side_swaps,  # noqa: E402
                           signal_traces, summarize)
-from app.analysis import MOMENT_KEYS, AnalysisError, analyze  # noqa: E402
+from app.analysis import ARM_STYLES, MOMENT_KEYS, AnalysisError, analyze  # noqa: E402
 from app.config import ALLOWED_EXTENSIONS, DATA_DIR  # noqa: E402
 from app.pose import PoseError, PoseSequence, extract_pose  # noqa: E402
 from app.render import draw_skeleton  # noqa: E402
@@ -192,6 +193,9 @@ def check_video(video: Path, hand: str, labels: dict, use_cache: bool, tolerance
         got, want = result["metrics"].get(key), truth.get(key)
         if got is not None and want is not None:
             print(f"  {name:<14} {got:>6}  정답 {want:>6}  차이 {got - want:+.1f}")
+    style, want_style = result["quality"]["arm_style"], labels.get("arm_style")
+    print(f"  투구폼        {ARM_STYLES[style]} (팔 높이 {result['quality']['arm_height']}°)"
+          + (f"  정답 {ARM_STYLES[want_style]} {'OK' if style == want_style else '확인 필요'}" if want_style else ""))
     n_swaps = sum(len(v) for v in report["swaps"].values())
     if n_swaps:
         print(f"  ⚠ MediaPipe 원본 좌우 뒤바뀜 의심 {n_swaps}곳: {report['swaps']}")
@@ -240,6 +244,11 @@ def render_video_section(r: dict) -> str:
     out.append(f'<p class="note">사람 인식률 {q["detected_rate"] * 100:.0f}% · 핵심 순간 관절 보임 정도 '
                f'{q["key_visibility"]:.2f} · 던지는 방향 {"오른쪽 →" if q["direction"] > 0 else "← 왼쪽"} · '
                f'키 {q["body_height_px"]:.0f}px</p>')
+    want_style = r["labels"].get("arm_style")
+    style_check = (f' · 정답 {ARM_STYLES[want_style]} '
+                   f'<span class="{"ok" if want_style == q["arm_style"] else "bad"}">'
+                   f'{"OK" if want_style == q["arm_style"] else "확인 필요"}</span>' if want_style else "")
+    out.append(f'<p class="note">투구폼 {ARM_STYLES[q["arm_style"]]} (팔 높이 {q["arm_height"]}°){style_check}</p>')
     for w in q["warnings"]:
         out.append(f'<div class="warn">{e(w)}</div>')
     if q.get("swap_fixed_frames"):
@@ -332,7 +341,9 @@ def render_report(reports: list[dict], tolerance: float) -> str:
     for r in reports:
         base = {k: r.get("moments", {}).get(k) for k in MOMENT_KEYS}
         base.update({k: v for k, v in r["labels"].items() if k in MOMENT_KEYS})
-        template[r["name"]] = {"hand": r["hand"], **base}
+        # 투구폼도 정답을 적어 두면(over / three_quarter / side / under) 자동 판별이 맞는지 같이 확인해요.
+        style = r["labels"].get("arm_style") or r.get("quality", {}).get("arm_style")
+        template[r["name"]] = {"hand": r["hand"], "arm_style": style, **base}
     parts.append("<h2>labels.json 틀</h2><p class='note'>영상 폴더에 labels.json 으로 저장하고, "
                  "위 프레임 그림을 보며 숫자를 정답으로 고쳐 주세요. 모르면 null.</p>"
                  f"<textarea readonly>{e(json.dumps(template, ensure_ascii=False, indent=2))}</textarea>")

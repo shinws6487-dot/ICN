@@ -3,8 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import { uploadAnalysis } from '../api.js'
 import { ErrorBox, PageHeader } from '../components/Common.jsx'
 import { CameraIcon, UploadIcon } from '../components/Icons.jsx'
+import { ARM_STYLES } from '../format.js'
 
 const PITCH_TYPES = ['직구', '커브', '슬라이더', '체인지업', '기타']
+// 투구폼 선택지: '자동'은 영상에서 팔 높이를 보고 알아서 나눠요.
+const ARM_STYLE_CHOICES = [['auto', '자동'], ...Object.entries(ARM_STYLES)]
 const MAX_MB = 200
 
 export default function Upload() {
@@ -15,6 +18,7 @@ export default function Upload() {
   const [previewUrl, setPreviewUrl] = useState('')
   const [hand, setHand] = useState('R')
   const [pitchType, setPitchType] = useState('직구')
+  const [armStyle, setArmStyle] = useState('auto')
   const [memo, setMemo] = useState('')
   const [uploading, setUploading] = useState(false)
   const [progress, setProgress] = useState(0)
@@ -41,7 +45,7 @@ export default function Upload() {
     setUploading(true)
     setError('')
     try {
-      const created = await uploadAnalysis({ file, hand, pitchType, memo }, setProgress)
+      const created = await uploadAnalysis({ file, hand, pitchType, armStyle, memo }, setProgress)
       navigate(`/analyzing/${created.id}`)
     } catch (err) {
       setError(err.message)
@@ -146,6 +150,28 @@ export default function Upload() {
               </button>
             ))}
           </div>
+        </fieldset>
+
+        <fieldset className="field">
+          <legend>투구폼</legend>
+          <div className="chips">
+            {ARM_STYLE_CHOICES.map(([v, label]) => (
+              <button
+                key={v}
+                type="button"
+                className={`chip chip-lg ${armStyle === v ? 'chip-on' : ''}`}
+                aria-pressed={armStyle === v}
+                onClick={() => setArmStyle(v)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <span className="muted tiny">
+            {armStyle === 'auto'
+              ? '잘 모르겠으면 자동으로 두세요. 영상에서 팔 높이를 보고 나눠요.'
+              : '고른 투구폼으로 기록해요. 같은 투구폼끼리 먼저 비교해요.'}
+          </span>
         </fieldset>
 
         <div className="field">
