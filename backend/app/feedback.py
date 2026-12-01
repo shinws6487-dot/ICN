@@ -1,0 +1,139 @@
+"""지표 변화 → 사람이 읽는 피드백 문장.
+
+v0은 규칙 기반이에요. "정답 폼"을 정해 주지 않고, 지난 기록과 비교해
+'무엇이 달라졌는지'만 알려 줘요. 판단은 선수와 코치가 해요.
+
+피드백 tag
+- change 달라졌어요 (변화가 있음)
+- keep   유지돼요   (비슷하게 유지됨)
+- check  살펴볼 점  (다음 영상에서 확인해 볼 것, 촬영 문제 등)
+"""
+from __future__ import annotations
+
+METRIC_INFO = {
+    "stride_pct": {"label": "보폭", "unit": "%", "threshold": 3.0},
+    "hip_shoulder_sep": {"label": "상·하체 분리 각도", "unit": "°", "threshold": 5.0},
+    "trunk_tilt": {"label": "몸통 앞 기울기", "unit": "°", "threshold": 4.0},
+    "arm_slot": {"label": "팔 각도", "unit": "°", "threshold": 4.0},
+}
+
+
+def _fmt(v: float | None, unit: str) -> str:
+    if v is None:
+        return "-"
+    return f"{round(v)}{unit}"
+
+
+def compute_deltas(cur: dict, prev: dict | None) -> dict:
+    """지표별 이전값·이번값·변화량."""
+    out = {}
+    for key, info in METRIC_INFO.items():
+        after = cur.get(key) if cur else None
+        before = prev.get(key) if prev else None
+        delta = None
+        if after is not None and before is not None:
+            delta = round(after - before, 1)
+        out[key] = {
+            "before": before,
+            "after": after,
+            "delta": delta,
+            "changed": delta is not None and abs(delta) >= info["threshold"],
+        }
+    return out
+
+
+def _card(tag: str, title: str, body: str, metric: str | None = None) -> dict:
+    return {"tag": tag, "title": title, "body": body, "metric": metric}
+
+
+def build_feedback(cur: dict, prev: dict | None, quality: dict | None = None) -> list[dict]:
+    cards: list[dict] = []
+
+    if prev is None:
+        cards.append(_card(
+            "keep",
+            "첫 기록이 저장됐어요",
+            "이 영상이 기준 기록이 돼요. 다음에 같은 위치, 같은 각도에서 찍어 올리면 "
+            "무엇이 달라졌는지 비교해 드릴게요.",
+        ))
+    else:
+        d = compute_deltas(cur, prev)
+        unchanged = []
+
+        s = d["stride_pct"]
+        if s["changed"]:
+            p, c = _fmt(s["before"], "%"), _fmt(s["after"], "%")
+            if s["delta"] > 0:
+                cards.append(_card("change", "보폭이 넓어졌어요",
+                    f"앞발을 지난번보다 멀리 내디뎠어요 ({p} → {c}). 하체를 쓰는 거리가 길어졌어요.",
+                    "stride_pct"))
+            else:
+                cards.append(_card("check", "보폭이 좁아졌어요",
+                    f"앞발을 지난번보다 가깝게 내디뎠어요 ({p} → {c}). 피곤할 때도 보폭이 줄 수 있으니 "
+                    "투구 수와 컨디션을 메모해 두면 비교에 도움이 돼요.", "stride_pct"))
+        elif s["delta"] is not None:
+            unchanged.append("stride_pct")
+
+        h = d["hip_shoulder_sep"]
+        if h["changed"]:
+            p, c = _fmt(h["before"], "°"), _fmt(h["after"], "°")
+            if h["delta"] > 0:
+                cards.append(_card("change", "상·하체 분리가 커졌어요",
+                    f"발 착지 순간 골반이 어깨보다 먼저 돌면서 몸의 꼬임이 커졌어요 ({p} → {c}).",
+                    "hip_shoulder_sep"))
+            else:
+                cards.append(_card("check", "상·하체 분리가 줄었어요",
+                    f"발 착지 순간 골반과 어깨가 더 같이 돌았어요 ({p} → {c}). 이 값은 카메라 각도에 "
+                    "민감하니 같은 자리에서 찍은 영상인지도 확인해 주세요.", "hip_shoulder_sep"))
+        elif h["delta"] is not None:
+            unchanged.append("hip_shoulder_sep")
+
+        t = d["trunk_tilt"]
+        if t["changed"]:
+            p, c = _fmt(t["before"], "°"), _fmt(t["after"], "°")
+            word = "커졌어요" if t["delta"] > 0 else "작아졌어요"
+            cards.append(_card("change", "몸통 기울기가 달라졌어요",
+                f"릴리스 순간 몸통이 앞으로 기운 정도가 {word} ({p} → {c}).", "trunk_tilt"))
+        elif t["delta"] is not None:
+            unchanged.append("trunk_tilt")
+
+        a = d["arm_slot"]
+        if a["changed"]:
+            p, c = _fmt(a["before"], "°"), _fmt(a["after"], "°")
+            cards.append(_card("check", "팔 각도가 달라졌어요",
+                f"릴리스 때 팔 높이가 바뀌었어요 ({p} → {c}). 일부러 바꾼 게 아니라면 "
+                "다음 영상에서도 팔 높이가 흔들리는지 확인해 보세요.", "arm_slot"))
+        elif a["delta"] is not None:
+            cards.append(_card("keep", "팔 각도가 일정해요",
+                f"릴리스 때 팔 높이가 지난번과 비슷해요 ({_fmt(a['before'], '°')} → "
+                f"{_fmt(a['after'], '°')}). 팔 동작을 일정하게 유지하고 있어요.", "arm_slot"))
+
+        if unchanged:
+            names = ", ".join(METRIC_INFO[k]["label"] for k in unchanged)
+            cards.append(_card("keep", "비슷하게 유지된 지표", f"지난번과 큰 차이가 없어요: {names}."))
+
+    for w in (quality or {}).get("warnings", []):
+        cards.append(_card("check", "촬영 확인", w))
+
+    return cards
+
+
+def build_comparison(before: dict, after: dict, before_quality=None, after_quality=None,
+                     same_hand: bool = True) -> dict:
+    """비교 화면용: 지표 변화표 + 요약 + 다음에 확인할 것."""
+    deltas = compute_deltas(after, before)
+    cards = build_feedback(after, before)
+    notes = []
+    if not same_hand:
+        notes.append("우투와 좌투 영상을 비교하고 있어요. 같은 손으로 던진 영상끼리 비교해 주세요.")
+    for q in (before_quality, after_quality):
+        for w in (q or {}).get("warnings", []):
+            if w not in notes:
+                notes.append(w)
+
+    check = next((c for c in cards if c["tag"] == "check"), None)
+    next_check = (
+        check["body"] if check
+        else "같은 위치, 같은 각도에서 계속 찍어 올리면 변화가 쌓이는 흐름을 볼 수 있어요."
+    )
+    return {"deltas": deltas, "summary": cards, "next_check": next_check, "notes": notes}
