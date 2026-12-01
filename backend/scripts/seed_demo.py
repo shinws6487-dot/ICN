@@ -11,6 +11,9 @@
 (관절 좌표는 마네킹을 만들 때 쓴 정확한 값을 넘겨서, 포즈 모델 파일 없이도 돌아가요.)
 
 실행: backend 폴더에서  python scripts/seed_demo.py
+다시 그리기: python scripts/seed_demo.py --redraw
+    계정·팀·게시글·댓글은 그대로 두고, 데모 투구 영상과 분석 결과(키프레임 사진)만 새로 만들어요.
+    예전 막대 인형 데모를 3D 마네킹으로 바꿀 때 쓰면 돼요.
 지우기: backend/data 폴더를 통째로 지우면 처음 상태로 돌아가요.
 """
 import sys
@@ -20,7 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sqlmodel import Session, select  # noqa: E402
 
-from app.config import VIDEO_DIR  # noqa: E402
+from app.config import FRAME_DIR, VIDEO_DIR  # noqa: E402
 from app.db import engine, init_db  # noqa: E402
 from app.mannequin import PitchSpec, make_bodies, to_sequence, write_video  # noqa: E402
 from app.models import (Analysis, Comment, Group, Membership, Post, PostLike, User,  # noqa: E402
@@ -44,7 +47,53 @@ def make_user(s: Session, username: str, nickname: str) -> User:
     return u
 
 
+def render_demo(a_id: int, stride: float, separation: float, step: str) -> None:
+    """마네킹 투구 영상을 그리고, 실제 업로드와 같은 분석 과정을 돌려요."""
+    spec = PitchSpec(hand="R", stride=stride, separation=separation)
+    bodies = make_bodies(spec)
+    seq = to_sequence(bodies, spec)
+    print(f"데모 영상 {step} 그리는 중… (20초쯤 걸려요)")
+    write_video(bodies, spec, VIDEO_DIR / f"demo_{a_id}.webm")
+    run_analysis(a_id, extract_fn=lambda path, on_progress=None, seq=seq: seq)
+
+
+def redraw() -> None:
+    """이미 있는 데모 기록의 영상·키프레임만 새로 만들어요 (계정·팀·게시글은 그대로)."""
+    init_db()
+    with Session(engine) as s:
+        ace = s.exec(select(User).where(User.username == "ace01")).first()
+        if ace is None:
+            print("데모 데이터가 없어요. 먼저 python scripts/seed_demo.py 를 실행하세요.")
+            return
+        demos = s.exec(select(Analysis).where(Analysis.user_id == ace.id)
+                       .order_by(Analysis.created_at)).all()
+        demos = [a for a in demos if (a.video_file or "").startswith("demo_")]
+        ids = [a.id for a in demos]
+    if len(ids) != len(DEMOS):
+        print(f"데모 기록이 {len(ids)}개라서 다시 그릴 수 없어요. backend/data 를 지우고 새로 만들어 주세요.")
+        return
+
+    # 오래된 기록부터 DEMOS 순서(19일 전 → 2일 전)와 짝을 지어요.
+    for i, (a_id, (_, stride, separation, _)) in enumerate(zip(ids, DEMOS), start=1):
+        old_frames = list(FRAME_DIR.glob(f"a{a_id}_*.jpg"))
+        render_demo(a_id, stride, separation, f"{i}/{len(ids)}")
+        with Session(engine) as s:
+            a = s.get(Analysis, a_id)
+            if a.status != "done":
+                print(f"  분석 실패: {a.error}")
+                continue
+            keep = {m.get("image") for m in (a.get("moments") or {}).values()}
+        # 예전 키프레임 사진은 이제 안 쓰니까 지워요 (새 사진은 이름이 달라요).
+        for f in old_frames:
+            if f.name not in keep:
+                f.unlink(missing_ok=True)
+    print("데모 영상을 3D 마네킹으로 다시 만들었어요. 앱 화면을 새로고침해 보세요.")
+
+
 def main() -> None:
+    if "--redraw" in sys.argv:
+        redraw()
+        return
     init_db()
     with Session(engine) as s:
         if s.exec(select(User).where(User.username == "ace01")).first():
@@ -57,9 +106,6 @@ def main() -> None:
     # 에이스의 분석 기록 2개
     analysis_ids = []
     for days_ago, stride, separation, memo in DEMOS:
-        spec = PitchSpec(hand="R", stride=stride, separation=separation)
-        bodies = make_bodies(spec)
-        seq = to_sequence(bodies, spec)
         with Session(engine) as s:
             a = Analysis(user_id=ace_id, hand="R", pitch_type="직구", memo=memo,
                          created_at=now_utc() - timedelta(days=days_ago))
@@ -70,9 +116,7 @@ def main() -> None:
             s.add(a)
             s.commit()
             a_id = a.id
-        print(f"데모 영상 {len(analysis_ids) + 1}/{len(DEMOS)} 그리는 중… (20초쯤 걸려요)")
-        write_video(bodies, spec, VIDEO_DIR / f"demo_{a_id}.webm")
-        run_analysis(a_id, extract_fn=lambda path, on_progress=None, seq=seq: seq)
+        render_demo(a_id, stride, separation, f"{len(analysis_ids) + 1}/{len(DEMOS)}")
         analysis_ids.append(a_id)
 
     # 데모 팀과 게시글
