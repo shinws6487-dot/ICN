@@ -3,13 +3,22 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 import { ErrorBox } from '../components/Common.jsx'
 
+// 로그인 뒤 돌아갈 주소(?next=...)는 '이 앱 안의 주소'만 받아요.
+// 누군가 로그인 링크에 다른 사이트 주소를 끼워 넣어 사람을 데려가지 못하게 하려는 거예요.
+//   허용: /analyses/3, /groups/1?tab=feed
+//   거부: https://..., //다른사이트, /\다른사이트, javascript:...
+function safeNext(raw) {
+  if (!raw || !raw.startsWith('/') || raw.startsWith('//') || raw.includes('\\')) return '/'
+  return raw
+}
+
 // 로그인 / 회원가입 화면 (mode 로 구분)
 export default function AuthPage({ mode }) {
   const isSignup = mode === 'signup'
   const { user, login, signup } = useAuth()
   const navigate = useNavigate()
   const [params] = useSearchParams()
-  const next = params.get('next') || '/'
+  const next = safeNext(params.get('next'))
 
   const [username, setUsername] = useState('')
   const [nickname, setNickname] = useState('')
