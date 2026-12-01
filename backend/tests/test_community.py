@@ -133,3 +133,95 @@ def test_delete_group(team):
     assert team["member"].delete(f"/api/groups/{gid}").status_code == 403
     assert team["owner"].delete(f"/api/groups/{gid}").status_code == 204
     assert team["member"].get("/api/groups").json() == []
+
+
+def test_invite_code_guessing_is_blocked(team):
+    """초대 코드를 10번 틀리면 잠시 막혀요. 막힌 동안은 맞는 코드를 넣어도 안 돼요
+    (안 그러면 막힌 상태에서도 계속 찔러 볼 수 있으니까요)."""
+    outsider = team["outsider"]
+    for _ in range(10):
+        assert outsider.post("/api/groups/join", json={"invite_code": "ZZZZZZ"}).status_code == 404
+    r = outsider.post("/api/groups/join", json={"invite_code": team["group"]["invite_code"]})
+    assert r.status_code == 429
+    assert int(r.headers["Retry-After"]) > 0
+    assert "너무 여러 번" in r.json()["detail"]
+    # 팀에는 들어가지 못했어요.
+    assert outsider.get(f"/api/groups/{team['group']['id']}").status_code in (403, 404)
+
+
+def test_invite_limit_is_per_person_and_per_ip(team):
+    """한 사람이 막혀도 다른 사람은 들어갈 수 있어요. 하지만 같은 IP 에서
+    계정을 바꿔 가며 30번 틀리면 그 IP 전체가 잠시 막혀요."""
+    from app.routers.community import JOIN_LIMIT_USER
+    for _ in range(10):
+        team["outsider"].post("/api/groups/join", json={"invite_code": "ZZZZZZ"})
+    newcomer = new_client()
+    signup(newcomer, "새내기")
+    assert newcomer.post("/api/groups/join",
+                         json={"invite_code": team["group"]["invite_code"]}).status_code == 200
+
+    JOIN_LIMIT_USER.reset()          # 사람별 제한은 풀고 IP 제한만 확인해요
+    attackers = []
+    for i in range(3):
+        c = new_client()
+        signup(c, f"대입{i}")
+        attackers.append(c)
+        for _ in range(10):
+            c.post("/api/groups/join", json={"invite_code": "ZZZZZZ"})
+    fresh = new_client()
+    signup(fresh, "다른계정")
+    assert fresh.post("/api/groups/join",
+                      json={"invite_code": team["group"]["invite_code"]}).status_code == 429
+
+
+def test_failure_limiter_forgets_old_failures(monkeypatch):
+    from app import ratelimit
+    now = [1000.0]
+    monkeypatch.setattr(ratelimit.time, "monotonic", lambda: now[0])
+    lim = ratelimit.FailureLimiter(max_failures=2, window_seconds=60)
+    assert lim.try_attempt("k") == 0
+    assert lim.try_attempt("k") == 0
+    assert lim.try_attempt("k") > 0          # 2번 틀렸으니 막혀요
+    now[0] += 61                             # 1분이 지나면 다시 시도할 수 있어요
+    assert lim.try_attempt("k") == 0
+
+
+def test_correct_codes_do_not_count_as_failures():
+    """맞는 코드로 들어가면 미리 적어 둔 실패가 지워져야 해요."""
+    from app.ratelimit import FailureLimiter
+    lim = FailureLimiter(max_failures=2, window_seconds=60)
+    for _ in range(5):
+        assert lim.try_attempt("k") == 0
+        lim.forgive("k")                     # 매번 맞았다고 치면 절대 안 막혀요
+
+
+def test_simultaneous_guesses_cannot_slip_through():
+    """요청 50개를 동시에 보내도 정확히 한도(10번)만 통과해야 해요."""
+    import threading
+    from app.ratelimit import FailureLimiter
+    lim = FailureLimiter(max_failures=10, window_seconds=60)
+    passed = []
+    start = threading.Barrier(50)
+
+    def guess():
+        start.wait()                         # 50개가 한꺼번에 출발
+        if lim.try_attempt("attacker") == 0:
+            passed.append(1)
+
+    threads = [threading.Thread(target=guess) for _ in range(50)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(passed) == 10
+
+
+def test_client_ip_key_groups_ipv6_and_skips_proxy_addresses():
+    from app.ratelimit import client_ip_key
+    # IPv6: 같은 회선(/64) 안에서 주소를 바꿔도 같은 사람으로 봐요.
+    assert client_ip_key("2a00:1450:1:2::1") == client_ip_key("2a00:1450:1:2:ffff::9")
+    assert client_ip_key("2a00:1450:1:2::1") != client_ip_key("2a00:1450:1:3::1")
+    # 프록시·내부 주소로는 막지 않아요 (모든 사용자가 같이 막히니까요).
+    for host in ("127.0.0.1", "::1", "10.0.0.5", "192.168.0.10", "::ffff:127.0.0.1", None):
+        assert client_ip_key(host) is None, host
+    assert client_ip_key("8.8.8.8") == "ip:8.8.8.8"

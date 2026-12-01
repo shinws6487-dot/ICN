@@ -10,10 +10,11 @@
 """
 from __future__ import annotations
 
+import math
 import secrets
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlmodel import Session, func, select
 
@@ -21,6 +22,7 @@ from ..access import membership, require_member, require_owner
 from ..analysis import MOMENT_KEYS
 from ..db import get_session
 from ..models import Analysis, Comment, Group, Membership, Post, PostLike, User
+from ..ratelimit import FailureLimiter, client_ip_key
 from ..security import current_user
 from ..serializers import analysis_detail, frame_url, iso, user_out
 
@@ -29,6 +31,12 @@ router = APIRouter(prefix="/api", tags=["community"])
 KINDS = ("academy", "club")
 ROLE_ORDER = {"owner": 0, "coach": 1, "member": 2}
 CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # 헷갈리는 0/O, 1/I 는 뺐어요
+
+# 초대 코드는 32글자 × 6자리 = 약 10억 가지예요. 15분에 10번(한 사람) / 30번(한 IP)만
+# 틀릴 수 있게 하면, 한 IP 에서 1년 내내 찔러도 약 100만 번이라 특정 팀 코드를 맞힐 확률은 0.1% 정도예요.
+# IP 쪽을 넉넉히 둔 건, 같은 와이파이(학교·구장)에서 여러 명이 접속할 수 있어서예요.
+JOIN_LIMIT_USER = FailureLimiter(max_failures=10, window_seconds=15 * 60)
+JOIN_LIMIT_IP = FailureLimiter(max_failures=30, window_seconds=15 * 60)
 
 
 # ---------------------------------------------------------------------------
@@ -187,11 +195,31 @@ def create_group(body: GroupIn, user: User = Depends(current_user), db: Session 
 
 
 @router.post("/groups/join")
-def join_group(body: JoinIn, user: User = Depends(current_user), db: Session = Depends(get_session)):
+def join_group(body: JoinIn, request: Request, user: User = Depends(current_user),
+               db: Session = Depends(get_session)):
+    # 초대 코드 무작위 대입을 막아요: 사람별로도, 접속 주소(IP)별로도 틀린 횟수를 세요.
+    # (계정을 여러 개 만들어 피해 가는 것도 IP 제한으로 막아요)
+    # 확인하기 전에 '실패 1번'을 미리 적어 두고, 맞으면 지워요 → 동시에 여러 번 보내도 못 피해요.
+    limits = [(JOIN_LIMIT_USER, f"user:{user.id}")]
+    ip_key = client_ip_key(request.client.host if request.client else None)
+    if ip_key:
+        limits.append((JOIN_LIMIT_IP, ip_key))
+    reserved = []
+    for limiter, key in limits:
+        wait = limiter.try_attempt(key)
+        if wait:
+            for lim, k in reserved:       # 앞에서 미리 적은 건 되돌려요
+                lim.forgive(k)
+            raise HTTPException(429, f"초대 코드를 너무 여러 번 틀렸어요. {math.ceil(wait / 60)}분 뒤에 다시 시도해 주세요.",
+                                headers={"Retry-After": str(wait)})
+        reserved.append((limiter, key))
+
     code = body.invite_code.strip().upper()
     g = db.exec(select(Group).where(Group.invite_code == code)).first()
     if g is None:
         raise HTTPException(404, "초대 코드가 맞지 않아요. 팀장에게 다시 확인해 주세요.")
+    for limiter, key in reserved:          # 맞았으니 미리 적은 실패를 지워요
+        limiter.forgive(key)
     m = membership(db, g.id, user.id)
     if m is None:
         m = Membership(group_id=g.id, user_id=user.id, role="member")

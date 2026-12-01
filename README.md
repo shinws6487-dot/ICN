@@ -142,6 +142,12 @@ cd ../backend && uvicorn app.main:app --host 0.0.0.0
 - 실제 배포: https 를 지원하는 곳(예: Render, Fly.io, 직접 서버 + Let's Encrypt)에 올리고,
   환경 변수 `PITCH_NOTE_SECURE_COOKIE=1` 을 켜 주세요 (로그인 쿠키를 https 에서만 보내요).
 - 잠깐 테스트: `cloudflared tunnel --url http://localhost:8000` 같은 터널 도구로 https 주소를 받아 볼 수 있어요.
+- **진짜 사용자 IP 받기**: 초대 코드를 너무 여러 번 틀리면 그 IP 를 잠시 막는데, 앞단 프록시(터널·Render 등)가
+  있으면 서버에는 프록시 주소만 보여요. 프록시가 알려 주는 진짜 IP(`X-Forwarded-For`)를 믿게 해 주세요.
+  - cloudflared 처럼 **같은 PC**에서 돌리는 프록시: 따로 할 일 없어요 (uvicorn 이 127.0.0.1 은 기본으로 믿어요).
+  - Render·Fly.io 처럼 **다른 곳**의 프록시: `uvicorn app.main:app --host 0.0.0.0 --forwarded-allow-ips="*"`
+    (밖에서 서버에 바로 접속할 수 없고 프록시를 거쳐야만 들어오는 곳에서만 `*` 를 쓰세요.)
+  - 설정을 안 해도 위험하진 않아요. 프록시 주소(내부 주소)는 IP 제한에서 빼고, 사람별 제한만 걸어요.
 - 설치 방법: 아이폰은 Safari 공유 버튼 → "홈 화면에 추가", 안드로이드는 크롬 메뉴 → "앱 설치".
 
 ## 6. 테스트
