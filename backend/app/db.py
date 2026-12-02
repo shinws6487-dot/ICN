@@ -1,7 +1,7 @@
 """SQLite 데이터베이스 연결."""
 import logging
 
-from sqlalchemy import inspect, text
+from sqlalchemy import event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, SQLModel, create_engine
 
@@ -14,6 +14,18 @@ engine = create_engine(
     # FastAPI는 여러 스레드에서 DB를 쓰므로 이 옵션이 필요해요.
     connect_args={"check_same_thread": False},
 )
+
+
+@event.listens_for(engine, "connect")
+def _turn_on_foreign_keys(dbapi_conn, _record) -> None:
+    """참조키(FOREIGN KEY) 검사를 켜요. (수업 05강 '제약조건')
+
+    models.py 에 foreign_key="user.id" 처럼 적어 두어도, SQLite 는 이 스위치를 켜기 전까지는
+    검사를 안 해요. 켜 두면 '없는 팀에 글 쓰기', '지운 회원의 글' 같은 고아 데이터가 생길 때
+    DB 가 바로 막아 줘요 (IntegrityError). DB 에 새로 연결할 때마다 한 번씩 켜야 해요."""
+    cur = dbapi_conn.cursor()
+    cur.execute("PRAGMA foreign_keys=ON")
+    cur.close()
 
 
 class SchemaError(RuntimeError):

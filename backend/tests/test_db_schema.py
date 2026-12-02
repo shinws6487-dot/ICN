@@ -62,10 +62,11 @@ def test_adds_optional_column_as_empty(old_db):
 
 
 def test_numeric_default_is_filled(old_db):
-    _drop(old_db, "analysis", "progress")         # int = 0 인 칸
+    # int = 0 인 칸. (progress 는 CHECK 규칙이 걸려 있어 SQLite 가 칸 지우기를 막아서 step 으로 시험해요)
+    _drop(old_db, "analysis", "step")
     add_missing_columns(old_db)
     with Session(old_db) as s:
-        assert s.get(Analysis, 1).progress == 0
+        assert s.get(Analysis, 1).step == 0
 
 
 def test_required_column_without_default_gives_clear_message(old_db):

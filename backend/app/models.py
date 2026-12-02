@@ -7,11 +7,19 @@
 - Assignment         : 코치가 팀원에게 내준 과제 (팀원 한 명당 한 줄)
 
 계산 결과(지표, 핵심 순간, 피드백)는 JSON 문자열로 저장해요.
+
+DB 규칙 (수업 05강 '제약조건' — 표 입구의 경비원)
+- PRIMARY KEY / UNIQUE / FOREIGN KEY: 고유번호, 중복 금지, 다른 표에 실제로 있는 값만
+  (참조키 검사는 app/db.py 에서 켜요)
+- CHECK: 정해진 값만 들어가게 (예: kind 는 pitch·bat 둘 중 하나)
+  · CHECK 는 표를 '처음 만들 때'만 붙어요. 이미 있는 DB 에는 자동으로 안 붙으니,
+    API 의 입력 검사가 1차 경비원이고 CHECK 는 새 DB 의 2차 경비원이에요.
 """
 import json
 from datetime import date, datetime, timezone
 from typing import Optional
 
+from sqlalchemy import CheckConstraint
 from sqlmodel import Field, SQLModel, UniqueConstraint
 
 
@@ -44,6 +52,12 @@ class AuthSession(SQLModel, table=True):
 # 분석
 # ---------------------------------------------------------------------------
 class Analysis(SQLModel, table=True):
+    __table_args__ = (
+        CheckConstraint("kind IN ('pitch', 'bat')", name="ck_analysis_kind"),
+        CheckConstraint("hand IN ('R', 'L')", name="ck_analysis_hand"),
+        CheckConstraint("status IN ('queued', 'processing', 'done', 'failed')", name="ck_analysis_status"),
+        CheckConstraint("progress BETWEEN 0 AND 100", name="ck_analysis_progress"),
+    )
     id: Optional[int] = Field(default=None, primary_key=True)
     user_id: Optional[int] = Field(default=None, foreign_key="user.id", index=True)
     created_at: datetime = Field(default_factory=now_utc, index=True)
@@ -87,6 +101,7 @@ class Analysis(SQLModel, table=True):
 # 커뮤니티
 # ---------------------------------------------------------------------------
 class Group(SQLModel, table=True):
+    __table_args__ = (CheckConstraint("kind IN ('academy', 'club')", name="ck_group_kind"),)
     id: Optional[int] = Field(default=None, primary_key=True)
     name: str
     kind: str = "club"                    # "academy" 아카데미, "club" 동호회
@@ -97,7 +112,10 @@ class Group(SQLModel, table=True):
 
 
 class Membership(SQLModel, table=True):
-    __table_args__ = (UniqueConstraint("group_id", "user_id"),)
+    __table_args__ = (
+        UniqueConstraint("group_id", "user_id"),   # 한 팀에 같은 사람은 한 번만
+        CheckConstraint("role IN ('owner', 'coach', 'member')", name="ck_membership_role"),
+    )
     id: Optional[int] = Field(default=None, primary_key=True)
     group_id: int = Field(foreign_key="group.id", index=True)
     user_id: int = Field(foreign_key="user.id", index=True)

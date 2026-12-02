@@ -1,9 +1,50 @@
-"""경로와 설정값을 한곳에 모아 둔 파일."""
+"""경로와 설정값을 한곳에 모아 둔 파일.
+
+바꿀 수 있는 설정은 backend/.env 파일에 적어요 (수업 14강 '.env 금고', 10강 '배포 스위치').
+- 예시: backend/.env.example 을 복사해서 .env 로 이름을 바꾸고 값을 고쳐요.
+- .env 는 .gitignore 에 들어 있어서 GitHub 에 올라가지 않아요 (비밀값을 넣어도 안전).
+- 이미 켜져 있는 환경 변수가 .env 보다 먼저예요 (서버 회사 설정 화면에서 넣은 값이 이겨요).
+"""
 import os
 from pathlib import Path
 
 # backend/ 폴더
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def load_env_file(path: Path) -> dict[str, str]:
+    """KEY=VALUE 줄로 된 .env 파일을 읽어 환경 변수에 넣어요. 넣은 값들을 돌려줘요.
+
+    - 빈 줄과 # 으로 시작하는 줄(주석)은 건너뛰어요.
+    - 값 양쪽의 따옴표("값", '값')는 떼어 내요.
+    - 이미 있는 환경 변수는 덮어쓰지 않아요.
+    (python-dotenv 패키지가 하는 일을 몇 줄로 직접 만들었어요. 새 패키지를 깔 필요가 없어요)
+    """
+    loaded: dict[str, str] = {}
+    if not path.is_file():
+        return loaded
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key, value = key.strip(), value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if key and key not in os.environ:
+            os.environ[key] = value
+            loaded[key] = value
+    return loaded
+
+
+# 테스트는 PITCH_NOTE_ENV_FILE 을 빈 값으로 두어 내 PC 의 .env 를 읽지 않게 해요.
+_ENV_FILE = os.environ.get("PITCH_NOTE_ENV_FILE", str(BASE_DIR / ".env"))
+if _ENV_FILE:
+    load_env_file(Path(_ENV_FILE))
+
+# 배포 스위치 (수업 10강의 DEPLOY·DEBUG 와 같은 역할).
+# 1 이면: API 설명서(/docs) 숨기기, 로그인 쿠키는 https 에서만 보내기.
+DEPLOY = os.environ.get("PITCH_NOTE_DEPLOY") == "1"
 
 # 데이터 폴더 (테스트할 때는 환경 변수로 임시 폴더를 지정해요)
 DATA_DIR = Path(os.environ.get("PITCH_NOTE_DATA_DIR", BASE_DIR / "data"))
@@ -26,11 +67,21 @@ MAX_DURATION_SEC = 20
 # 로그인 세션
 SESSION_COOKIE = "pn_session"
 SESSION_DAYS = 30
-# https 로 배포할 때는 환경 변수 PITCH_NOTE_SECURE_COOKIE=1 로 켜 주세요.
-COOKIE_SECURE = os.environ.get("PITCH_NOTE_SECURE_COOKIE") == "1"
+# https 로 배포할 때는 PITCH_NOTE_SECURE_COOKIE=1 로 켜 주세요 (배포 스위치를 켜면 자동으로 켜져요).
+COOKIE_SECURE = DEPLOY or os.environ.get("PITCH_NOTE_SECURE_COOKIE") == "1"
 
-# 프론트엔드 개발 서버 주소 (CORS 허용)
-FRONTEND_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"]
+# 프론트엔드 주소 (CORS 허용). 개발 서버 주소 + .env 의 PITCH_NOTE_FRONTEND_ORIGINS (쉼표로 여러 개)
+FRONTEND_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"] + [
+    o.strip() for o in os.environ.get("PITCH_NOTE_FRONTEND_ORIGINS", "").split(",") if o.strip()
+]
+
+
+def api_doc_urls(deploy: bool) -> dict:
+    """FastAPI 의 API 설명서 주소. 배포할 때는 꺼요 (누구나 API 목록을 훑어보지 못하게).
+    수업 10강에서 배포할 때 DEBUG 를 꺼서 에러 상세 화면을 숨긴 것과 같은 이유예요."""
+    if deploy:
+        return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    return {"docs_url": "/docs", "redoc_url": "/redoc", "openapi_url": "/openapi.json"}
 
 for d in (VIDEO_DIR, FRAME_DIR):
     d.mkdir(parents=True, exist_ok=True)

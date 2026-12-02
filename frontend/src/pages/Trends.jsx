@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listAnalyses } from '../api.js'
+import { exportCsvUrl, listAnalyses } from '../api.js'
 import { Disclaimer, ErrorBox, Loading, PageHeader, TabBar } from '../components/Common.jsx'
 import { ARM_STYLES, VIDEO_KINDS, conditionLabel, formatDate, formatDelta, formatValue, metricsFor, pitchLabel, shortDate } from '../format.js'
 
@@ -102,6 +102,14 @@ export default function Trends() {
             {showTable ? '표 닫기' : '표로 보기'}
           </button>
           {showTable && <TrendTable rows={rows} kind={kind} />}
+
+          {/* 엑셀·구글 시트에서 열 수 있는 표 파일. 휴대폰에서는 '파일' 앱(다운로드)에 저장돼요. */}
+          <a href={exportCsvUrl(kind)} download className="secondary-button">
+            {VIDEO_KINDS[kind]} 기록 CSV로 내려받기
+          </a>
+          <p className="muted small">
+            완료된 {VIDEO_KINDS[kind]} 기록 전체가 한 줄에 하나씩 들어가요. 코치에게 보내거나 엑셀로 열어 볼 수 있어요.
+          </p>
 
           <Disclaimer>
             같은 위치·같은 각도에서 찍은 영상끼리 비교해야 정확해요. 분석 결과는 참고용이며, 폼 교정은 코치와 상의해 주세요.

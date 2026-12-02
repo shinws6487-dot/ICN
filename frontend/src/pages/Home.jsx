@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getAnalysis, listAnalyses, myAssignments } from '../api.js'
-import { useAuth } from '../auth.jsx'
+import { useAuth } from '../authContext.js'
 import BallSeam from '../components/BallSeam.jsx'
 import { ErrorBox, Loading, TabBar } from '../components/Common.jsx'
 import { ArrowRight, CameraIcon, ChevronRight } from '../components/Icons.jsx'
-import { dueLabel, formatDate, formatDelta, metricsFor, pitchLabel, shortDate } from '../format.js'
+import { VIDEO_KINDS, dueLabel, formatDate, formatDelta, metricsFor, pitchLabel, shortDate } from '../format.js'
 
 const STATUS = {
   done: { label: '분석 완료', className: 'badge badge-done' },
@@ -98,16 +98,97 @@ export default function Home() {
           {items.length === 0 && (
             <p className="card empty">아직 기록이 없어요. 첫 투구·타격 영상을 올려 보세요.</p>
           )}
-          <div className="card-list two-col">
-            {items.map((a) => (
-              <AnalysisRow key={a.id} a={a} />
-            ))}
-          </div>
+          {items.length > 0 && <RecordList items={items} />}
         </section>
       )}
 
       <TabBar />
     </main>
+  )
+}
+
+// 내 기록 목록 + 검색 (수업 21강: 검색은 서버 API 가 해요 → GET /api/analyses?q=커브&kind=pitch)
+function RecordList({ items }) {
+  const [q, setQ] = useState('')
+  const [kind, setKind] = useState('')
+  const [found, setFound] = useState(null) // 검색 결과 (null 이면 검색 안 한 상태 → 전체 목록)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function search(nextKind = kind) {
+    if (!q.trim() && !nextKind) {
+      setFound(null)
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      setFound(await listAnalyses(null, { q, kind: nextKind }))
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function pickKind(k) {
+    setKind(k)
+    search(k)
+  }
+
+  function clear() {
+    setQ('')
+    setKind('')
+    setFound(null)
+  }
+
+  const shown = found ?? items
+  return (
+    <>
+      <form
+        className="record-search"
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault()
+          search()
+        }}
+      >
+        <input
+          type="search"
+          value={q}
+          maxLength={50}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="메모·구종으로 찾기 (예: 레슨, 커브)"
+          aria-label="내 기록 검색어"
+        />
+        <button type="submit" className="primary-button small-button" disabled={busy}>
+          찾기
+        </button>
+      </form>
+      <div className="chips" role="group" aria-label="영상 종류로 거르기">
+        {['', 'pitch', 'bat'].map((k) => (
+          <button key={k || 'all'} type="button" className={`chip ${kind === k ? 'chip-on' : ''}`} aria-pressed={kind === k}
+            onClick={() => pickKind(k)}>
+            {k ? VIDEO_KINDS[k] : '전체'}
+          </button>
+        ))}
+      </div>
+      <ErrorBox message={error} />
+      {found && (
+        <p className="row-between small">
+          <span className="muted">찾은 기록 {found.length}개</span>
+          <button type="button" className="text-button" onClick={clear}>
+            검색 지우기
+          </button>
+        </p>
+      )}
+      {found && found.length === 0 && <p className="card empty">조건에 맞는 기록이 없어요. 다른 낱말로 찾아보세요.</p>}
+      <div className="card-list two-col">
+        {shown.map((a) => (
+          <AnalysisRow key={a.id} a={a} />
+        ))}
+      </div>
+    </>
   )
 }
 
