@@ -20,14 +20,14 @@ def test_metrics_close_to_truth():
     assert met["stride_pct"] == pytest.approx(80, abs=6)
     assert met["hip_shoulder_sep"] == pytest.approx(35, abs=3)
     assert met["trunk_tilt"] > 0           # 앞으로 기울어짐
-    assert -30 < met["arm_slot"] < 90
+    assert -90 <= met["arm_angle"] <= 90
 
 
 def test_left_handed_mirror_gives_same_metrics():
     r = analyze(make_sequence("R"), "R")
     l = analyze(make_sequence("L"), "L")
     assert l["quality"]["direction"] == -1
-    for k in ("stride_pct", "trunk_tilt", "arm_slot"):
+    for k in ("stride_pct", "trunk_tilt", "arm_angle"):
         assert l["metrics"][k] == pytest.approx(r["metrics"][k], abs=1.0)
 
 

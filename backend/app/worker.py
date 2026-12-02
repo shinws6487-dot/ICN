@@ -13,9 +13,10 @@ from sqlmodel import Session, select
 
 from . import pose as pose_module
 from .analysis import AnalysisError, analyze
+from .batting import analyze_swing
 from .config import FRAME_DIR, MAX_DURATION_SEC, VIDEO_DIR
 from .db import engine
-from .feedback import arm_style_of, build_feedback
+from .feedback import arm_style_of, build_feedback, condition_of
 from .models import Analysis
 from .render import save_keyframes
 
@@ -31,7 +32,7 @@ def _update(session: Session, a: Analysis, **fields) -> None:
 
 
 def find_previous(session: Session, a: Analysis, arm_style: str | None = None) -> Analysis | None:
-    """비교 기준: 같은 사람이 같은 손으로 던진 가장 최근 완료 기록.
+    """비교 기준: 같은 사람이 같은 손으로 던진(친) 가장 최근 완료 기록. 투구는 투구끼리, 타격은 타격끼리.
 
     그중에서도 같은 투구폼(오버핸드·사이드암·언더핸드), 같은 구종을 차례로 우선해요.
     폼이 다른 영상끼리 비교하면 지표가 폼 차이 때문에 달라 보여서요.
@@ -39,7 +40,7 @@ def find_previous(session: Session, a: Analysis, arm_style: str | None = None) -
     rows = session.exec(
         select(Analysis)
         .where(Analysis.status == "done", Analysis.user_id == a.user_id,
-               Analysis.hand == a.hand, Analysis.id != a.id,
+               Analysis.hand == a.hand, Analysis.kind == a.kind, Analysis.id != a.id,
                Analysis.created_at <= a.created_at)
         .order_by(Analysis.created_at.desc())
     ).all()
@@ -78,7 +79,10 @@ def run_analysis(analysis_id: int, extract_fn=None) -> None:
 
             # 2) 핵심 순간 찾기
             _update(session, a, step=2, progress=82)
-            result = analyze(seq, a.hand, a.chosen_arm_style)
+            if a.kind == "bat":
+                result = analyze_swing(seq, a.hand)
+            else:
+                result = analyze(seq, a.hand, a.chosen_arm_style)
 
             # 3) 지표 계산 · 피드백
             _update(session, a, step=3, progress=90)
@@ -86,9 +90,12 @@ def run_analysis(analysis_id: int, extract_fn=None) -> None:
                                     FRAME_DIR, prefix=f"a{a.id}_{secrets.token_hex(4)}")
             moments = {k: {**v, "image": images.get(k)} for k, v in result["moments"].items()}
 
-            prev = find_previous(session, a, result["quality"]["arm_style"])
+            prev = find_previous(session, a, result["quality"].get("arm_style"))
             feedback = build_feedback(result["metrics"], prev.get("metrics") if prev else None,
-                                      result["quality"], prev.get("quality") if prev else None)
+                                      result["quality"], prev.get("quality") if prev else None,
+                                      condition=condition_of(a),
+                                      prev_condition=condition_of(prev) if prev else None,
+                                      kind=a.kind)
             a.put("metrics", result["metrics"])
             a.put("moments", moments)
             a.put("quality", result["quality"])

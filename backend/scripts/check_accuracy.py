@@ -49,7 +49,7 @@ OUT_DIR = DATA_DIR / "accuracy"   # data 폴더 안이라 git 에 올라가지 �
 MOMENT_NAMES = {"leg_lift": "다리 들기", "foot_plant": "발 착지", "max_er": "팔 최대 젖힘", "release": "릴리스"}
 MOMENT_COLORS = {"leg_lift": "#2a9d8f", "foot_plant": "#e9c46a", "max_er": "#f4a261", "release": "#e76f51"}
 METRIC_NAMES = {"stride_pct": "보폭(키 대비 %)", "hip_shoulder_sep": "상·하체 분리(°)",
-                "trunk_tilt": "몸통 기울기(°)", "arm_slot": "팔 각도(°)"}
+                "trunk_tilt": "몸통 기울기(°)", "arm_angle": "팔 각도 지면기준(°)"}
 
 
 # ---------------------------------------------------------------------------

@@ -4,7 +4,7 @@ import { createPost, listAnalyses, listGroups } from '../api.js'
 import { ErrorBox, Loading, PageHeader } from '../components/Common.jsx'
 import { formatDate, pitchLabel } from '../format.js'
 
-// 글쓰기: 어느 팀에, 어떤 투구 기록을, 무슨 말과 함께 올릴지 골라요.
+// 글쓰기: 어느 팀에, 어떤 투구·타격 기록을, 무슨 말과 함께 올릴지 골라요.
 export default function NewPost() {
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -87,7 +87,7 @@ export default function NewPost() {
         </fieldset>
 
         <fieldset className="field">
-          <legend>공유할 투구 기록</legend>
+          <legend>공유할 기록</legend>
           <div className="pick-list">
             <button
               type="button"

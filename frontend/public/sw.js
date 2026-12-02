@@ -1,6 +1,6 @@
 // 서비스 워커: 앱 화면(HTML·JS·CSS·아이콘)만 저장해 두어 홈 화면 앱이 빨리 열리게 해요.
 // 개인 정보가 담긴 /api, /media 요청은 저장하지 않고 항상 서버에서 받아요.
-const CACHE = 'pitch-note-v2'
+const CACHE = 'pitch-note-v3' // 아이콘·화면을 바꾸면 숫자를 올려요 (예전 저장본을 지우고 새로 받게)
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest'])))

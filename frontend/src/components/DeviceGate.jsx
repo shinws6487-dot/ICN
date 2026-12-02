@@ -50,9 +50,9 @@ function DesktopNotice({ onBypass }) {
     <main className="gate">
       <div className="gate-card">
         <img src="/icons/icon-192.png" alt="" width="64" height="64" className="gate-logo" />
-        <h1>투구 노트는 휴대폰·태블릿 전용이에요</h1>
+        <h1>야구 노트는 휴대폰·태블릿 전용이에요</h1>
         <p className="muted">
-          투구 영상을 바로 찍어 올리고, 팀원과 의견을 나누기 좋게 만들었어요.
+          투구·타격 영상을 바로 찍어 올리고, 팀원과 의견을 나누기 좋게 만들었어요.
           <br />
           휴대폰 카메라로 아래 QR 코드를 찍으면 바로 열려요.
         </p>

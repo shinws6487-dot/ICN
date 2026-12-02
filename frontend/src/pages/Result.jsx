@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { deleteAnalysis, getAnalysis } from '../api.js'
 import { AnalysisViewer, MetricGrid } from '../components/AnalysisViewer.jsx'
-import { Disclaimer, ErrorBox, FeedbackCard, Loading, PageHeader } from '../components/Common.jsx'
+import { Disclaimer, ErrorBox, FeedbackCard, Loading, MissingFilesNote, PageHeader, ReliabilityNote } from '../components/Common.jsx'
 import { ShareIcon } from '../components/Icons.jsx'
-import { armStyleLabel, formatDate, handLabel, pitchLabel } from '../format.js'
+import { armStyleLabel, conditionLabel, formatDate, handLabel, pitchLabel } from '../format.js'
 
 export default function Result() {
   const { id } = useParams()
@@ -49,13 +49,18 @@ export default function Result() {
     <main className="page">
       <PageHeader
         title="분석 결과"
-        subtitle={`${formatDate(a.created_at)} · ${pitchLabel(a)} · ${handLabel(a.hand)}`}
+        subtitle={[formatDate(a.created_at), pitchLabel(a), handLabel(a.hand, a.kind), conditionLabel(a.condition)]
+          .filter(Boolean)
+          .join(' · ')}
         right={
           <Link to={`/community/new?analysis=${a.id}`} className="icon-button" aria-label="팀에 공유하기">
             <ShareIcon size={20} />
           </Link>
         }
       />
+
+      {a.files_missing && <MissingFilesNote />}
+      <ReliabilityNote reliability={a.quality?.reliability} />
 
       <div className="split">
         <div className="split-main">
@@ -64,8 +69,8 @@ export default function Result() {
         <div className="split-side">
           <section className="section">
             <h2>핵심 지표</h2>
-            <MetricGrid metrics={a.metrics} previous={prev ? prev.metrics : null} onPick={setMoment} />
-            {armStyle && <ArmStyleNote label={armStyle} quality={a.quality} />}
+            <MetricGrid metrics={a.metrics} previous={prev ? prev.metrics : null} onPick={setMoment} kind={a.kind} />
+            {armStyle && <ArmStyleNote label={armStyle} quality={a.quality} armAngle={a.metrics?.arm_angle} />}
           </section>
         </div>
       </div>
@@ -116,21 +121,23 @@ export default function Result() {
 }
 
 // 투구폼을 어떻게 정했는지 알려 줘요. ('오버핸드는 / 사이드암은'처럼 조사가 달라지지 않게 '투구폼: ○○' 꼴로 써요.)
-function ArmStyleNote({ label, quality }) {
-  const height = Math.round(quality.arm_height)
+function ArmStyleNote({ label, quality, armAngle }) {
+  // 지면 기준 팔 각도(추정). 투구폼 기능 전에 분석한 기록은 값이 없어요.
+  const angle = armAngle !== null && armAngle !== undefined ? `지면 기준 팔 각도 약 ${Math.round(armAngle)}°` : null
   if (quality.arm_style_source === 'user') {
     const auto = quality.arm_style_auto !== quality.arm_style ? armStyleLabel(quality.arm_style_auto) : null
     return (
       <p className="muted small">
         직접 고른 투구폼: <strong>{label}</strong>.
-        {auto && ` 영상의 팔 높이(${height}°)로 자동으로 보면 ${auto}에 가까워요. 촬영 각도에 따라 다르게 나올 수 있어요.`}
+        {auto && ` 영상으로 추정한 ${angle ?? '팔 각도'}로 보면 ${auto}에 가까워요. 촬영 각도에 따라 다르게 나올 수 있어요.`}
       </p>
     )
   }
   return (
     <p className="muted small">
-      자동으로 본 투구폼: <strong>{label}</strong> (팔 높이 {height}°). 공을 앞으로 휘두를 때 손목이 어깨보다 얼마나
-      높은지로 나눠요. 촬영 각도에 따라 다르게 나올 수 있어요.
+      자동으로 본 투구폼: <strong>{label}</strong>
+      {angle && ` (${angle})`}. 45° 이상 오버핸드, 20~45° 쓰리쿼터, 0~20° 사이드암, 0° 미만 언더핸드로 나눠요. 옆
+      영상으로 추정한 값이라 촬영 각도에 따라 다르게 나올 수 있어요.
     </p>
   )
 }

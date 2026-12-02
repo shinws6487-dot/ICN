@@ -1,14 +1,16 @@
-# 투구 노트 (Pitch Note) — Claude Code 작업 안내
+# 야구 노트 (Pitch Note) — Claude Code 작업 안내
 
 ## 소통 방식
-- 모든 답변은 **한국어**로 해 주세요.
+- 모든 답변은 **한국어**로 해 주세요. 작업 중간중간 보여 주는 진행 안내("다음은 ○○를 확인할게요" 같은 짧은 문장)도
+  예외 없이 한국어로 써 주세요. (코드 이름·명령어·파일 경로만 원래대로)
 - 나는 개발자를 목표로 공부 중인 **완전 초보**예요. 코드를 바꾸면 무엇을, 왜 바꿨는지 쉬운 말로 짧게 설명해 주세요.
 - 코드 주석도 한국어로, 초보자가 읽고 이해할 수 있게 써 주세요 (지금 코드의 주석 스타일 유지).
 - 오류가 나면 원인 → 해결 방법 → 다시 안 나게 하려면, 순서로 알려 주세요.
 
 ## 프로젝트 한 줄 요약
-아마추어·사회인 야구 투수가 **측면 투구 영상**을 올리면 관절을 인식해 핵심 순간 4개·지표 4개를 계산하고,
-**지난 기록과 비교한 변화(비포·애프터)** 를 알려 주는 **휴대폰·태블릿 전용** 웹앱.
+아마추어·사회인 야구인이 **투구 영상(투수 옆) 또는 타격 영상(타자의 배가 보이는 쪽)** 을 올리면 관절을 인식해
+핵심 순간 4개·지표 4개를 계산하고, **지난 기록과 비교한 변화(비포·애프터)** 를 알려 주는 **휴대폰·태블릿 전용** 웹앱.
+앱 이름은 **야구 노트** (예전 이름 투구 노트. 저장소·폴더 이름 pitch-note 는 그대로).
 아카데미·동호회용 **비공개 팀 커뮤니티**(영상 공유, 장면별 댓글)가 있어요.
 
 ## 지금까지 정한 방향 (바꾸기 전에 꼭 물어봐 주세요)
@@ -32,18 +34,23 @@ backend/app/
   routers/auth.py         회원가입·로그인
   routers/analyses.py     내 분석 (업로드·결과·비교·삭제)
   routers/community.py    팀·게시글·댓글·좋아요
+  routers/assignments.py  코치 과제 / routers/notifications.py 새 댓글·새 과제 알림
+  reliability.py          분석 신뢰도 (높음·보통·낮음)
   routers/media.py        영상·장면 이미지 (권한 확인 후 전달)
   security.py access.py   로그인 세션 / 볼 수 있는 권한 규칙
   models.py serializers.py
   worker.py               업로드 후 백그라운드 분석
-  pose.py analysis.py     MediaPipe → 핵심 순간·지표
+  pose.py analysis.py     MediaPipe → 투구 핵심 순간·지표
+  batting.py              타격 핵심 순간·지표 (analysis.py 의 전처리를 같이 써요)
+  mannequin.py swing_mannequin.py   3D 마네킹 투구·스윙 (정답을 아는 테스트 영상)
   feedback.py render.py demo_motion.py
-backend/scripts/          download_model.py, seed_demo.py
+backend/scripts/          download_model.py, seed_demo.py, check_data.py(점검·백업), reanalyze.py(다시 분석),
+                          make_test_videos.py · check_accuracy.py (마네킹 영상으로 정확도 확인)
 backend/tests/            pytest (가짜 투구 동작으로 모델 없이 돌아감)
 frontend/src/
-  pages/                  Home, Upload, Analyzing, Result, Compare, AuthPage,
-                          Community, GroupFeed, GroupMembers, NewPost, PostDetail
-  components/             DeviceGate, AnalysisViewer, PostCard, Common, Icons
+  pages/                  Home, Upload, Analyzing, Result, Compare, Trends(지표 흐름), AuthPage,
+                          Community, GroupFeed, GroupMembers, NewPost, PostDetail, Notifications(새 댓글)
+  components/             DeviceGate, AnalysisViewer, PostCard, CameraGuide(촬영 도우미), Common, Icons
   auth.jsx api.js format.js styles.css
 ```
 
@@ -75,15 +82,32 @@ frontend/src/
 - 실제 투구 영상으로 관절 인식(MediaPipe)을 아직 충분히 검증하지 못했어요. 핵심 순간을 잘못 잡으면
   `analysis.py` 의 `find_moments` 를 먼저 봐 주세요.
 - 홈 화면 앱 설치(PWA)·서비스 워커·클립보드는 https 에서만 완전히 동작해요 (같은 와이파이 http 에서는 제한).
-- "변화" 기준값: 보폭 3%, 상·하체 분리 5°, 몸통 기울기 4°, 팔 각도 4° (`feedback.py`, `format.js` 두 곳에 있음).
-- 투구폼 4가지: 오버핸드 / 쓰리쿼터 / 사이드암 / 언더핸드 (이름은 `analysis.py`, `format.js` 두 곳의 `ARM_STYLES`).
-  - 업로드할 때 직접 고르거나(`Analysis.chosen_arm_style`), '자동'이면 팔 높이 각도로 판별해요.
-  - 자동 판별 기준 28° / 10° / -12° 는 **3D 마네킹(`mannequin.py`)으로만** 맞춘 값이라 실제 영상으로 다듬어야 해요.
+- "변화" 기준값: 보폭 3%, 상·하체 분리 5°, 몸통 기울기 4°, 팔 각도(지면 기준) 5° (`feedback.py`, `format.js` 두 곳에 있음).
+- '추정' 지표(상·하체 분리, 팔 각도)는 옆 영상으로 깊이를 추정해서 오차가 커요. 변화가 있어도 `change` 대신 `check` 로 알리고
+  화면에 '추정' 표시를 붙여요 (`feedback.py` 의 `estimated`, `format.js` 의 `estimated`).
+- 투구폼 4가지는 **지면 기준 팔 각도**(포수 쪽에서 본 어깨→공 선, MLB Statcast arm angle 과 같은 정의)로 나눠요.
+  - 45° 이상 오버핸드 / 20~45° 쓰리쿼터 / 0~20° 사이드암 / 0° 미만 언더핸드 (사용자가 정한 기준)
+  - 이름은 `analysis.py`, `format.js` 두 곳의 `ARM_STYLES`. 업로드할 때 직접 고르거나(`Analysis.chosen_arm_style`), '자동'이면 추정해요.
+  - 옆 영상은 깊이가 안 보여서, 팔 높이(`arm_height`)를 재고 `ARM_ANGLE_TABLE`(3D 마네킹으로 만든 환산표)로 지면 기준 각도를 추정해요.
+    **실제 영상으로 환산표를 다듬어야 해요.** 마네킹 동작을 바꾸면 `test_conversion_table_still_matches_the_mannequin` 이 알려 줘요.
+  - 30fps 영상은 높은 팔 각도에서 오차가 커져요(최대 약 10°). 그래서 슬로모션 촬영을 안내해요.
+  - 예전 지표 `arm_slot` 은 `arm_angle` 로 바뀌었어요. 예전 기록과는 팔 각도를 비교하지 않아요 (`scripts/reanalyze.py` 로 다시 분석 가능).
   - 이전 기록과 폼이 다르면 피드백 첫 카드로 "투구폼이 달라 보여요"(check)를 보여 주고, 비교 기준은 같은 폼 기록을 먼저 골라요.
+- 타격(`Analysis.kind == "bat"`): 핵심 순간 로드·앞발 착지·컨택(추정)·팔로스루, 지표 보폭·머리 이동·손 속도(키/초)·상·하체 분리.
+  - 배트·공은 관절 인식이 안 돼서 컨택 = '두 손이 가장 빠른 순간'. 손 속도는 배트 속도가 아니에요.
+  - 투구·타격은 서로 비교하지 않아요 (이전 기록 고르기·비교 API·지표 흐름 모두 종류별). 장면 댓글도 영상 종류에 맞는 장면만.
+  - 화면의 순간·지표 이름은 `format.js` 의 `momentsFor(kind)`·`metricsFor(kind)` 로 골라요.
+- 분석 신뢰도(`app/reliability.py`): 100점에서 촬영 조건별로 깎아 높음(80↑)·보통(55↑)·낮음. '폼 평가'가 아니라 '이 값을 믿어도 되는지'.
+  낮음이면 피드백 첫 카드로 알리고, 지표 흐름에서 기본으로 빼요. 업로드 화면 촬영 안내는 '높음' 기록이 3개 이상이면 접어 둬요.
+- 코치 과제(`routers/assignments.py`, `Assignment`): 팀장·코치만 내고 지우기, 선수는 자기 과제만 보고 '했어요'.
+  팀을 나가거나 팀을 지우면 과제도 지워요. 새 과제는 알림에도 나와요. 무엇을 연습할지는 코치가 정해요 (앱이 훈련을 추천하지 않음).
+- 컨디션(투구 수·피로·통증)은 지표 해석을 돕는 사실만 알려요. 통증이면 "코치·전문가와 먼저 상의" 카드가 맨 앞에 나와요.
+- 로그인(아이디별 15분 10번, IP별 30번)·회원가입(IP별 1시간 20개)·초대 코드는 횟수 제한이 있어요 (서버 메모리, 재시작하면 초기화).
+- https 로 들어오면 로그인 쿠키에 Secure 가 자동으로 붙어요 (cloudflared 터널 포함).
 
 ## 다음에 하고 싶은 일 (우선순위 순)
 1. 실제 투구 영상으로 분석 정확도 확인·보정
 2. Alembic 으로 DB 마이그레이션 (지금은 '칸 추가'만 자동: `app/db.py`)
 3. 신고·차단, 개인정보 처리방침, 만 14세 미만 보호자 동의 (실서비스 전 필수)
-4. 지표 변화 그래프, 새 댓글 알림
-5. https 배포 (PWA 설치 가능하게)
+4. 알림을 앱 밖(휴대폰 푸시)으로도 보내기 — 지금은 앱 안 배지·목록만 (지표 흐름 그래프·새 댓글 알림은 완료)
+5. https 배포 (PWA 설치 가능하게) — 잠깐 확인은 cloudflared 임시 터널 (README 5번)

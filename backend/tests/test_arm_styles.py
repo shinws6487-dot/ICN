@@ -1,27 +1,29 @@
 """투구폼(오버핸드·쓰리쿼터·사이드암·언더핸드) 테스트.
 
-3D 마네킹(app/mannequin.py)으로 팔 높이만 바꾼 투구를 만들어서
+투구폼은 '지면 기준 팔 각도'(포수 쪽에서 본 어깨→공 선과 지면의 각도)로 나눠요.
+  오버핸드 45° 이상 / 쓰리쿼터 20~45° / 사이드암 0~20° / 언더핸드 0° 미만
+3D 마네킹(app/mannequin.py)은 정답 3D 좌표를 알아서 '진짜 지면 기준 각도'를 계산할 수 있어요.
+그걸로
 - 핵심 순간 4개가 투구폼과 상관없이 잘 잡히는지
-- 투구폼 자동 판별이 맞는지
-- 팔 각도(arm_slot)가 언더핸드에서도 말이 되는 값인지
+- 옆 영상으로 추정한 팔 각도(arm_angle)가 진짜 각도와 가까운지, 투구폼 판별이 맞는지
+- 환산표(ARM_ANGLE_TABLE)가 마네킹과 아직 맞는지
 - 피드백·이전 기록 고르기가 투구폼을 고려하는지 확인해요.
 """
 import numpy as np
 import pytest
 
 from app import mannequin, worker
-from app.analysis import (OVERHAND_MIN, THREE_QUARTER_MIN, UNDERHAND_MAX, Sides, analyze,
-                          arm_height, classify_arm_style, prepare)
+from app.analysis import (ARM_ANGLE_TABLE, OVERHAND_MIN, SIDEARM_MIN, THREE_QUARTER_MIN, Sides,
+                          analyze, arm_height, classify_arm_style, estimate_arm_angle, prepare)
 from app.feedback import _ro, build_comparison, build_feedback, style_change_card
-from app.mannequin import (FOREARM, UPPER_ARM, PitchSpec, ground_truth, make_bodies,
-                           to_sequence)
+from app.mannequin import (FOREARM, UPPER_ARM, PitchSpec, ground_truth, lean_for_drop, make_bodies,
+                           to_sequence, true_arm_angle)
 from helpers import make_video, new_client, signup, upload
 
 STYLES = ["over", "three_quarter", "side", "under"]
-# 판별 기준선마다 위·아래 폼: 값이 이 범위 안에 있어야 해요
+# 투구폼마다 지면 기준 팔 각도 구간
 BANDS = {"over": (OVERHAND_MIN, 90), "three_quarter": (THREE_QUARTER_MIN, OVERHAND_MIN),
-         "side": (UNDERHAND_MAX, THREE_QUARTER_MIN), "under": (-90, UNDERHAND_MAX)}
-MARGIN = 5   # 기준선에서 이만큼(°)은 떨어져 있어야 해요
+         "side": (SIDEARM_MIN, THREE_QUARTER_MIN), "under": (-90, SIDEARM_MIN)}
 # 촬영 조건을 바꿔 가며: 기본(60fps), 일반 동영상(30fps), 카메라를 15° 돌림, 좌투
 VARIANTS = [{}, {"fps": 30}, {"camera_yaw": 15}, {"hand": "L"}]
 
@@ -51,41 +53,49 @@ def test_moments_found_for_every_arm_style(results, style, variant):
 @pytest.mark.parametrize("variant", range(len(VARIANTS)))
 def test_arm_style_is_recognized(results, style, variant):
     _, _, r = results[style, variant]
-    assert r["quality"]["arm_style"] == style, (VARIANTS[variant], r["quality"]["arm_height"])
+    assert r["quality"]["arm_style"] == style, (VARIANTS[variant], r["metrics"]["arm_angle"])
 
 
-def test_arm_height_has_margin_from_the_boundaries(results):
-    """판별 기준선에 너무 붙어 있으면 실제 영상의 작은 흔들림에도 뒤집혀요."""
-    for (style, i), (_, _, r) in results.items():
+def test_mannequin_styles_sit_inside_the_user_definitions():
+    """마네킹 4가지 폼의 '진짜' 지면 기준 각도가 정의한 구간 안, 경계에서 8° 이상 떨어져 있어야 해요."""
+    for style in STYLES:
         lo, hi = BANDS[style]
-        h = r["quality"]["arm_height"]
-        assert lo + MARGIN <= h <= hi - MARGIN, (style, VARIANTS[i], h)
+        true = true_arm_angle(PitchSpec(arm_style=style))
+        assert lo + 8 <= true <= hi - 8, (style, true)
 
 
-def test_arm_slot_stays_in_range_and_follows_arm_height(results):
-    """예전 계산은 언더핸드에서 손목이 어깨보다 뒤에 있으면 -132° 같은 값이 나왔어요."""
-    for i in range(len(VARIANTS)):
-        slots = [results[s, i][2]["metrics"]["arm_slot"] for s in STYLES]
-        assert all(-90 <= v <= 90 for v in slots), slots
-        assert slots == sorted(slots, reverse=True), (VARIANTS[i], slots)
+def test_estimated_arm_angle_is_close_to_truth(results):
+    """정확히 옆·60fps 는 1° 안, 카메라 15°·좌투는 6° 안.
+    30fps 는 12° 안: 팔이 높을수록 환산표가 가팔라서(팔 높이 1° → 지면 각도 3~6°) 작은 오차가 커져요.
+    그래서 30fps 영상에는 '슬로모션으로 찍어 주세요' 안내를 붙여요."""
+    limits = {0: 1.0, 1: 12.0, 2: 6.0, 3: 6.0}
+    for (style, i), (spec, _, r) in results.items():
+        err = abs(r["metrics"]["arm_angle"] - true_arm_angle(spec))
+        assert err <= limits[i], (style, VARIANTS[i], r["metrics"]["arm_angle"])
 
 
-def test_overhand_arm_slot_is_unchanged_from_before(results):
-    """오버핸드(손목이 어깨보다 앞)는 계산을 바꾸기 전과 같은 값이어야 예전 기록과 비교돼요."""
-    _, _, r = results["over", 0]
-    assert r["metrics"]["arm_slot"] == pytest.approx(46.4, abs=0.1)
-
-
-def test_lower_arm_gives_lower_arm_height(monkeypatch):
-    """팔을 조금씩 내리면 팔 높이 각도도 계속 내려가야 해요 (중간에 뒤집히면 판별이 흔들려요)."""
-    heights = []
-    for drop in (0, 15, 30, 45, 60, 90, 120):
-        monkeypatch.setitem(mannequin.ARM_STYLES, "test", {"arm_drop": float(drop), "lean": 0.0})
+def test_conversion_table_still_matches_the_mannequin(monkeypatch):
+    """환산표는 마네킹으로 만들었어요. 마네킹 동작을 바꾸면 이 테스트가 알려 줘요 (표를 다시 만들어야 해요).
+    표를 만들 때처럼 팔을 내려 가며 다시 재서, 표로 바꾼 값이 진짜 각도와 2° 안인지 봐요."""
+    for drop in (-15, 0, 20, 40, 60, 80, 100):
+        monkeypatch.setitem(mannequin.ARM_STYLES, "test", {"arm_drop": float(drop), "lean": lean_for_drop(drop)})
         spec = PitchSpec(arm_style="test")
-        seq = to_sequence(make_bodies(spec), spec)
-        r = analyze(seq, "R")
-        heights.append(r["quality"]["arm_height"])
-    assert heights == sorted(heights, reverse=True), heights
+        r = analyze(to_sequence(make_bodies(spec), spec), "R")
+        assert abs(r["metrics"]["arm_angle"] - true_arm_angle(spec)) <= 2.0, (drop, r["metrics"]["arm_angle"])
+
+
+def test_conversion_table_goes_up_and_stays_in_range():
+    xs = [x for x, _ in ARM_ANGLE_TABLE]
+    ys = [y for _, y in ARM_ANGLE_TABLE]
+    assert xs == sorted(xs) and ys == sorted(ys)          # 팔이 높을수록 각도도 커요
+    assert estimate_arm_angle(-200) == -90 and estimate_arm_angle(200) == 90
+    assert estimate_arm_angle(-30) < ys[0]                # 표 밖도 끝 기울기로 이어져요
+
+
+def test_classify_uses_the_user_boundaries():
+    assert classify_arm_style(45) == "over" and classify_arm_style(44.9) == "three_quarter"
+    assert classify_arm_style(20) == "three_quarter" and classify_arm_style(19.9) == "side"
+    assert classify_arm_style(0) == "side" and classify_arm_style(-0.1) == "under"
 
 
 def test_arm_height_uses_only_the_throwing_phase():
@@ -96,11 +106,12 @@ def test_arm_height_uses_only_the_throwing_phase():
     moments = {k: v["frame"] for k, v in r["moments"].items()}
     h = arm_height(img, Sides.for_hand("R"), moments, r["quality"]["body_height_px"])
     assert h == pytest.approx(r["quality"]["arm_height"], abs=0.05)
-    assert classify_arm_style(OVERHAND_MIN) == "over"
-    assert classify_arm_style((OVERHAND_MIN + THREE_QUARTER_MIN) / 2) == "three_quarter"
-    assert classify_arm_style(THREE_QUARTER_MIN) == "three_quarter"
-    assert classify_arm_style((THREE_QUARTER_MIN + UNDERHAND_MAX) / 2) == "side"
-    assert classify_arm_style(UNDERHAND_MAX) == "under"
+    assert estimate_arm_angle(h) == pytest.approx(r["metrics"]["arm_angle"], abs=0.05)
+
+
+def test_low_fps_gets_a_filming_tip(results):
+    assert any("슬로모션" in w for w in results["over", 1][2]["quality"]["warnings"])
+    assert not any("슬로모션" in w for w in results["over", 0][2]["quality"]["warnings"])
 
 
 @pytest.mark.parametrize("style", ["three_quarter", "side", "under"])
@@ -116,7 +127,7 @@ def test_mannequin_arm_keeps_its_length_and_stays_above_ground(style):
 # ---------------------------------------------------------------------------
 # 피드백
 # ---------------------------------------------------------------------------
-METRICS = {"stride_pct": 75.0, "hip_shoulder_sep": 30.0, "trunk_tilt": 25.0, "arm_slot": 40.0}
+METRICS = {"stride_pct": 75.0, "hip_shoulder_sep": 30.0, "trunk_tilt": 25.0, "arm_angle": 40.0}
 
 
 def test_particle_matches_the_last_letter():
@@ -127,7 +138,7 @@ def test_particle_matches_the_last_letter():
 
 
 def test_style_change_becomes_first_check_card():
-    cards = build_feedback({**METRICS, "arm_slot": 5.0}, METRICS,
+    cards = build_feedback({**METRICS, "arm_angle": 5.0}, METRICS,
                            {"arm_style": "side", "warnings": []}, {"arm_style": "over"})
     assert cards[0]["tag"] == "check"
     assert cards[0]["title"] == "투구폼이 달라 보여요"

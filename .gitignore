@@ -11,3 +11,6 @@ backend/models/*.task
 # Node
 node_modules/
 frontend/dist/
+
+# 데이터 백업 (scripts/check_data.py --backup) — 개인 영상이 들어 있어요
+backend/backups/

@@ -36,20 +36,24 @@ export const signup = (username, nickname, password) =>
   request('/api/auth/signup', { method: 'POST', json: { username, nickname, password } })
 export const logout = () => request('/api/auth/logout', { method: 'POST' })
 
-// ----- 내 투구 분석 -----
+// ----- 내 분석 (투구·타격) -----
 export const listAnalyses = (status) => request(status ? `/api/analyses?status=${status}` : '/api/analyses')
 export const getAnalysis = (id) => request(`/api/analyses/${id}`)
 export const deleteAnalysis = (id) => request(`/api/analyses/${id}`, { method: 'DELETE' })
 export const getComparison = (before, after) => request(`/api/compare?before=${before}&after=${after}`)
 
 // 영상 업로드는 진행률을 보여 주려고 XMLHttpRequest 를 써요 (fetch 는 업로드 진행률을 못 알려 줘요).
-export function uploadAnalysis({ file, hand, pitchType, armStyle, memo }, onProgress) {
+export function uploadAnalysis({ file, kind, hand, pitchType, armStyle, pitchCount, fatigue, pain, memo }, onProgress) {
   return new Promise((resolve, reject) => {
     const form = new FormData()
     form.append('video', file)
+    form.append('kind', kind ?? 'pitch')
     form.append('hand', hand)
     form.append('pitch_type', pitchType)
     form.append('arm_style', armStyle)
+    form.append('pitch_count', pitchCount ?? '')
+    form.append('fatigue', fatigue ?? '')
+    form.append('pain', pain ? '1' : '0')
     form.append('memo', memo)
 
     const xhr = new XMLHttpRequest()
@@ -100,3 +104,20 @@ export const toggleLike = (id) => request(`/api/posts/${id}/like`, { method: 'PO
 export const addComment = (postId, body, moment) =>
   request(`/api/posts/${postId}/comments`, { method: 'POST', json: { body, moment: moment || null } })
 export const deleteComment = (id) => request(`/api/comments/${id}`, { method: 'DELETE' })
+
+// ----- 코치 과제 -----
+export const listGroupAssignments = (groupId) => request(`/api/groups/${groupId}/assignments`)
+export const createAssignment = (groupId, { title, body, dueDate, assigneeIds }) =>
+  request(`/api/groups/${groupId}/assignments`, {
+    method: 'POST',
+    json: { title, body, due_date: dueDate || null, assignee_ids: assigneeIds ?? [] },
+  })
+export const deleteAssignmentBatch = (groupId, batch) =>
+  request(`/api/groups/${groupId}/assignments/${batch}`, { method: 'DELETE' })
+export const myAssignments = () => request('/api/assignments/mine')
+export const markAssignmentDone = (id, note) => request(`/api/assignments/${id}/done`, { method: 'POST', json: { note } })
+export const undoAssignment = (id) => request(`/api/assignments/${id}/undo`, { method: 'POST' })
+
+// ----- 새 댓글 알림 -----
+export const getNotifications = () => request('/api/notifications')
+export const markNotificationsRead = () => request('/api/notifications/read', { method: 'POST' })

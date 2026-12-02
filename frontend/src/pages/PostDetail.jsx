@@ -5,9 +5,9 @@ import { AnalysisViewer, MetricGrid } from '../components/AnalysisViewer.jsx'
 import { Avatar, ErrorBox, Loading, PageHeader, RoleBadge } from '../components/Common.jsx'
 import { CommentIcon } from '../components/Icons.jsx'
 import { LikeButton, PostAuthor } from '../components/PostCard.jsx'
-import { MOMENTS, formatDate, handLabel, momentLabel, pitchLabel, timeAgo } from '../format.js'
+import { formatDate, handLabel, momentLabel, momentsFor, pitchLabel, timeAgo } from '../format.js'
 
-// 게시글 하나: 공유한 투구(장면·지표) + 댓글. 댓글은 특정 장면을 골라서 달 수 있어요.
+// 게시글 하나: 공유한 투구·타격 영상(장면·지표) + 댓글. 댓글은 특정 장면을 골라서 달 수 있어요.
 export default function PostDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -59,12 +59,12 @@ export default function PostDetail() {
           <div className="split">
             <div className="split-main">
               <p className="small strong">
-                {formatDate(a.created_at)} · {pitchLabel(a)} · {handLabel(a.hand)}
+                {formatDate(a.created_at)} · {pitchLabel(a)} · {handLabel(a.hand, a.kind)}
               </p>
               <AnalysisViewer analysis={a} moment={moment} onMomentChange={setMoment} />
             </div>
             <div className="split-side">
-              <MetricGrid metrics={a.metrics} onPick={setMoment} />
+              <MetricGrid metrics={a.metrics} onPick={setMoment} kind={a.kind} />
             </div>
           </div>
         ) : null}
@@ -102,6 +102,7 @@ export default function PostDetail() {
             <CommentItem
               key={c.id}
               c={c}
+              kind={a?.kind}
               onJump={jumpTo}
               onDeleted={() => setPost({ ...post, comments: post.comments.filter((x) => x.id !== c.id) })}
             />
@@ -110,6 +111,7 @@ export default function PostDetail() {
         <CommentForm
           postId={post.id}
           hasAnalysis={!!a}
+          kind={a?.kind}
           currentMoment={moment}
           onAdded={(c) => setPost({ ...post, comments: [...post.comments, c] })}
         />
@@ -120,7 +122,7 @@ export default function PostDetail() {
   )
 }
 
-function CommentItem({ c, onJump, onDeleted }) {
+function CommentItem({ c, kind, onJump, onDeleted }) {
   const [error, setError] = useState('')
   async function remove() {
     try {
@@ -141,7 +143,7 @@ function CommentItem({ c, onJump, onDeleted }) {
         </div>
         {c.moment && (
           <button type="button" className="moment-tag" onClick={() => onJump(c.moment)}>
-            {momentLabel(c.moment)} 장면 보기
+            {momentLabel(c.moment, kind)} 장면 보기
           </button>
         )}
         <p className="small">{c.body}</p>
@@ -156,7 +158,7 @@ function CommentItem({ c, onJump, onDeleted }) {
   )
 }
 
-function CommentForm({ postId, hasAnalysis, currentMoment, onAdded }) {
+function CommentForm({ postId, hasAnalysis, kind, currentMoment, onAdded }) {
   const [body, setBody] = useState('')
   const [withMoment, setWithMoment] = useState(false)
   const [moment, setMoment] = useState(currentMoment)
@@ -190,7 +192,7 @@ function CommentForm({ postId, hasAnalysis, currentMoment, onAdded }) {
           </label>
           {withMoment && (
             <select value={moment} onChange={(e) => setMoment(e.target.value)} aria-label="장면 선택">
-              {MOMENTS.map((m) => (
+              {momentsFor(kind).map((m) => (
                 <option key={m.key} value={m.key}>
                   {m.label}
                 </option>

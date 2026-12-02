@@ -48,7 +48,7 @@ export default function GroupMembers() {
 
   const isOwner = group.my_role === 'owner'
   const me = group.members.find((m) => m.is_me)
-  const inviteText = `[투구 노트] '${group.name}' 팀에 초대해요. 앱에서 '팀 > 초대 코드로 참여'에 ${group.invite_code} 를 입력하세요.`
+  const inviteText = `[야구 노트] '${group.name}' 팀에 초대해요. 앱에서 '팀 > 초대 코드로 참여'에 ${group.invite_code} 를 입력하세요.`
 
   async function run(fn) {
     setError('')
@@ -69,7 +69,7 @@ export default function GroupMembers() {
 
   async function share() {
     if (navigator.share) {
-      await navigator.share({ title: '투구 노트 팀 초대', text: inviteText }).catch(() => {})
+      await navigator.share({ title: '야구 노트 팀 초대', text: inviteText }).catch(() => {})
     } else {
       await run(() => copyText(inviteText))
       setCopied(true)

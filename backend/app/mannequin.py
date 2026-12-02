@@ -41,14 +41,22 @@ RELEASE_F60 = 73                    # 공을 놓는 순간 (정답)
 
 # 투구폼(팔 높이)별 차이. 기본 동작(오버핸드)의 던지는 팔 궤적을, 던지는 어깨를 중심으로
 # '몸통 앞-뒤 축' 둘레로 돌려서 낮춰요. (포수 쪽에서 보면 팔이 시계 방향으로 내려가요)
-#   arm_drop  팔을 내리는 각도(°). 오버핸드 0, 쓰리쿼터는 비스듬히, 사이드암은 어깨 높이,
-#             언더핸드는 어깨 아래까지
-#   lean      릴리스 무렵 몸통을 더 숙이는 각도(°). 언더핸드는 허리를 많이 숙여요
+#   arm_drop  팔을 내리는 각도(°). 0 이 원래 궤적이고, 음수면 팔을 더 세워요.
+#   lean      릴리스 무렵 몸통을 더 숙이는 각도(°). 팔을 많이 내릴수록 허리를 숙여요 (lean_for_drop)
+# 각 폼은 '지면 기준 팔 각도'(true_arm_angle) 구간의 가운데쯤에 오도록 골랐어요.
+#   오버핸드 약 71° (45° 이상) / 쓰리쿼터 약 32° (20~45°) / 사이드암 약 11° (0~20°) / 언더핸드 약 -36° (0° 미만)
+
+
+def lean_for_drop(drop: float) -> float:
+    """팔을 60° 넘게 내리면 그만큼 허리도 숙여요 (최대 15°). 환산표를 만들 때도 같은 규칙을 썼어요."""
+    return float(np.clip((drop - 60.0) / 60.0 * 15.0, 0.0, 15.0))
+
+
 ARM_STYLES = {
-    "over": {"arm_drop": 0.0, "lean": 0.0},
-    "three_quarter": {"arm_drop": 25.0, "lean": 0.0},
-    "side": {"arm_drop": 60.0, "lean": 5.0},
-    "under": {"arm_drop": 115.0, "lean": 15.0},
+    "over": {"arm_drop": -10.0, "lean": lean_for_drop(-10.0)},
+    "three_quarter": {"arm_drop": 15.0, "lean": lean_for_drop(15.0)},
+    "side": {"arm_drop": 35.0, "lean": lean_for_drop(35.0)},
+    "under": {"arm_drop": 90.0, "lean": lean_for_drop(90.0)},
 }
 
 # 색 (OpenCV 는 BGR 순서)
@@ -60,6 +68,7 @@ BELT = (40, 40, 40)
 SHOES = (30, 30, 30)
 GLOVE = (40, 80, 140)
 BALL = (250, 250, 250)
+BAT = (98, 150, 196)          # 나무 배트 색 (BGR)
 EYE = (40, 30, 30)
 
 
@@ -180,6 +189,8 @@ class Body:
     right: np.ndarray    # 몸통 오른쪽 방향
     head_dir: np.ndarray # 얼굴이 보는 방향
     has_ball: bool
+    glove: bool = True   # 투수는 왼손에 글러브, 타자는 맨손(배팅 장갑)
+    bat: tuple | None = None   # 타자: (손잡이 끝, 배트 끝) 3D 좌표. 그림에만 쓰고 관절 좌표에는 안 들어가요
 
 
 def _pose_at(t, tr, f60: float) -> Body:
@@ -387,8 +398,13 @@ def _primitives(b: Body) -> list[tuple]:
     cap(j["r_wr"], j["r_hand"], 0.035, 0.035, SKIN)
     if b.has_ball:
         ball(j["r_hand"] + 0.02 * up, 0.037, BALL)
-    ball((j["l_wr"] + j["l_hand"]) / 2, 0.07, GLOVE)
-    cap(j["l_wr"], j["l_hand"] + 0.05 * _unit(j["l_hand"] - j["l_wr"]), 0.05, 0.06, GLOVE)
+    if b.glove:
+        ball((j["l_wr"] + j["l_hand"]) / 2, 0.07, GLOVE)
+        cap(j["l_wr"], j["l_hand"] + 0.05 * _unit(j["l_hand"] - j["l_wr"]), 0.05, 0.06, GLOVE)
+    else:
+        cap(j["l_wr"], j["l_hand"], 0.035, 0.035, SKIN)
+    if b.bat is not None:      # 손잡이는 가늘고 끝으로 갈수록 굵어지는 배트
+        cap(b.bat[0], b.bat[1], 0.018, 0.034, BAT)
     # 다리
     for s in ("l", "r"):
         cap(j[f"{s}_hip"], j[f"{s}_kn"], 0.085, 0.06, PANTS)
@@ -496,6 +512,16 @@ def ground_truth(bodies: list[Body], spec: PitchSpec) -> dict:
     behind = [cam.project(np.array([b.j["r_wr"], b.j["r_el"]])) for b in bodies[foot_plant:release + 1]]
     max_er = foot_plant + int(np.argmin([we[0, 0] - we[1, 0] for we in behind]))   # 손목 x - 팔꿈치 x
     return {"leg_lift": leg_lift, "foot_plant": foot_plant, "max_er": max_er, "release": release}
+
+
+def true_arm_angle(spec: PitchSpec) -> float:
+    """정답 '지면 기준 팔 각도': 공을 놓는 순간 던지는 어깨→손목 선을 포수 쪽에서 본 각도 (3D 좌표로 계산).
+    0° 수평, 90° 머리 위, 음수는 어깨 아래. 좌투는 좌우만 바뀌어서 값이 같아요.
+    30fps 영상은 '가장 가까운 프레임'이 공을 놓은 뒤일 수 있어서, 프레임이 아니라 정확한 시각으로 계산해요."""
+    t, tr = _tracks(_keys(spec.stride, spec.separation, spec.arm_style))
+    j = _pose_at(t, tr, RELEASE_F60).j
+    v = j["r_wr"] - j["r_sh"]
+    return math.degrees(math.atan2(v[1], abs(v[2])))   # 위쪽 성분 ÷ 옆(카메라 쪽) 성분
 
 
 def write_video(bodies: list[Body], spec: PitchSpec, path, ss: int = 2) -> None:
