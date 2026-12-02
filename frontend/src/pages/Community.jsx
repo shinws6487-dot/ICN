@@ -18,9 +18,19 @@ export default function Community() {
 
   return (
     <main className="page page-with-tabs">
-      <header className="home-header">
-        <span className="muted small">아카데미·동호회 비공개 공간</span>
-        <h1>팀</h1>
+      <header className="home-header row-between">
+        <div className="stack-xs">
+          <span className="muted small">아카데미·동호회 비공개 공간</span>
+          <h1>팀</h1>
+        </div>
+        <span className="stack-xs right">
+          <Link to="/notifications" className="text-button">
+            알림 보기
+          </Link>
+          <Link to="/assignments" className="text-button">
+            내 과제
+          </Link>
+        </span>
       </header>
 
       <div className="grid-2">

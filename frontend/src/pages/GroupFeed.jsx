@@ -2,13 +2,13 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { getGroup, listPosts } from '../api.js'
 import { ErrorBox, Loading, PageHeader, TabBar } from '../components/Common.jsx'
-import { TeamIcon, VideoIcon } from '../components/Icons.jsx'
+import { ChevronRight, TeamIcon, VideoIcon } from '../components/Icons.jsx'
 import PostCard from '../components/PostCard.jsx'
 import { KINDS } from '../format.js'
 
 const PAGE = 20
 
-// 팀 피드: 팀원들이 공유한 투구 영상과 글
+// 팀 피드: 팀원들이 공유한 투구·타격 영상과 글
 export default function GroupFeed() {
   const { id } = useParams()
   const [group, setGroup] = useState(null)
@@ -53,15 +53,27 @@ export default function GroupFeed() {
           <VideoIcon />
         </span>
         <span className="row-text">
-          <strong>투구 영상 공유하기</strong>
+          <strong>투구·타격 영상 공유하기</strong>
           <span className="muted small">코치와 팀원에게 의견을 받아 보세요</span>
         </span>
       </Link>
 
+      {group && (
+        <Link to={`/community/${id}/assignments`} className="card row-card">
+          <span className="row-text">
+            <strong>{group.my_role === 'member' ? '이 팀에서 받은 과제' : '과제 내기·현황'}</strong>
+            <span className="muted small">
+              {group.my_role === 'member' ? '코치가 낸 연습 과제를 확인하고 했어요로 표시해요' : '팀원에게 연습 과제를 내고, 누가 했는지 봐요'}
+            </span>
+          </span>
+          <ChevronRight />
+        </Link>
+      )}
+
       <ErrorBox message={error} />
       {!posts && !error && <Loading />}
       {posts && posts.length === 0 && (
-        <p className="card empty">아직 글이 없어요. 첫 투구 영상을 공유해 보세요!</p>
+        <p className="card empty">아직 글이 없어요. 첫 투구·타격 영상을 공유해 보세요!</p>
       )}
       {posts && (
         <div className="feed">

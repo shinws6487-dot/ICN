@@ -20,8 +20,9 @@ from sqlmodel import Session, func, select
 
 from ..access import membership, require_member, require_owner
 from ..analysis import MOMENT_KEYS
+from ..batting import SWING_MOMENT_KEYS
 from ..db import get_session
-from ..models import Analysis, Comment, Group, Membership, Post, PostLike, User
+from ..models import Analysis, Assignment, Comment, Group, Membership, Post, PostLike, User
 from ..ratelimit import FailureLimiter, client_ip_key
 from ..security import current_user
 from ..serializers import analysis_detail, frame_url, iso, user_out
@@ -122,6 +123,7 @@ def post_out(db: Session, p: Post, me: User, roles: dict[int, str], detail: bool
             analysis = {
                 "id": a.id,
                 "created_at": iso(a.created_at),
+                "kind": a.kind,
                 "pitch_type": a.pitch_type,
                 "arm_style": (a.get("quality") or {}).get("arm_style"),
                 "hand": a.hand,
@@ -288,6 +290,9 @@ def remove_member(group_id: int, user_id: int, user: User = Depends(current_user
         raise HTTPException(403, "팀장만 다른 팀원을 내보낼 수 있어요.")
     for post in db.exec(select(Post).where(Post.group_id == group_id, Post.author_id == user_id)).all():
         _delete_post(db, post)
+    # 팀을 나가면 그 팀에서 받은 과제도 지워요
+    for a in db.exec(select(Assignment).where(Assignment.group_id == group_id, Assignment.assignee_id == user_id)).all():
+        db.delete(a)
     db.delete(target)
     db.commit()
 
@@ -297,6 +302,8 @@ def delete_group(group_id: int, user: User = Depends(current_user), db: Session 
     g, _ = require_owner(db, group_id, user)
     for post in db.exec(select(Post).where(Post.group_id == group_id)).all():
         _delete_post(db, post)
+    for a in db.exec(select(Assignment).where(Assignment.group_id == group_id)).all():
+        db.delete(a)
     for m in db.exec(select(Membership).where(Membership.group_id == group_id)).all():
         db.delete(m)
     db.delete(g)
@@ -384,10 +391,14 @@ def add_comment(post_id: int, body: CommentIn, user: User = Depends(current_user
     text = body.body.strip()
     if not 1 <= len(text) <= 500:
         raise HTTPException(400, "댓글은 1~500자로 써 주세요.")
-    if body.moment is not None and body.moment not in MOMENT_KEYS:
-        raise HTTPException(400, "장면은 다리 들기, 발 착지, 팔 최대 젖힘, 릴리스 중 하나예요.")
-    if body.moment is not None and post.analysis_id is None:
-        raise HTTPException(400, "영상이 있는 글에만 장면을 골라 댓글을 달 수 있어요.")
+    if body.moment is not None:
+        a = db.get(Analysis, post.analysis_id) if post.analysis_id else None
+        if a is None:
+            raise HTTPException(400, "영상이 있는 글에만 장면을 골라 댓글을 달 수 있어요.")
+        # 장면 이름은 그 영상의 종류(투구·타격)에 맞는 것만 받아요
+        if body.moment not in (SWING_MOMENT_KEYS if a.kind == "bat" else MOMENT_KEYS):
+            raise HTTPException(400, "타격 장면은 로드, 앞발 착지, 컨택, 팔로스루 중 하나예요." if a.kind == "bat"
+                                else "장면은 다리 들기, 발 착지, 팔 최대 젖힘, 릴리스 중 하나예요.")
     c = Comment(post_id=post_id, author_id=user.id, body=text, moment=body.moment)
     db.add(c)
     db.commit()

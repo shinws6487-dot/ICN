@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app.analysis import Sides, compute_metrics  # noqa: E402
 from app.config import DATA_DIR  # noqa: E402
 from app.mannequin import (HEIGHT, Camera, PitchSpec, ground_truth, make_bodies,  # noqa: E402
-                           to_sequence, write_video)
+                           to_sequence, true_arm_angle, write_video)
 
 OUT = DATA_DIR / "test_videos"
 
@@ -46,7 +46,10 @@ def truth_metrics(bodies, spec: PitchSpec, moments: dict) -> dict:
     clean = to_sequence(bodies, spec)
     body_h = HEIGHT * Camera(spec.width, spec.height, spec.camera_yaw).scale
     direction = 1 if spec.hand == "R" else -1
-    return compute_metrics(clean.img, clean.world, Sides.for_hand(spec.hand), moments, direction, body_h)
+    metrics = compute_metrics(clean.img, clean.world, Sides.for_hand(spec.hand), moments, direction, body_h)
+    # 팔 각도(지면 기준)는 옆 영상으로는 '추정'이라, 정답은 3D 좌표로 직접 계산한 값을 써요.
+    metrics["arm_angle"] = round(true_arm_angle(spec), 1)
+    return metrics
 
 
 def main() -> None:

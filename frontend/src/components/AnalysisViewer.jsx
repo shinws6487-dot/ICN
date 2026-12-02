@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { MomentChips } from './Common.jsx'
-import { METRICS, deltaText, formatValue, momentLabel } from '../format.js'
+import { deltaText, formatValue, metricsFor, momentLabel } from '../format.js'
 
 // 핵심 순간 장면(뼈대 그림) + 원본 영상 보기. 결과 화면과 커뮤니티 게시글에서 같이 써요.
 export function AnalysisViewer({ analysis, moment, onMomentChange }) {
@@ -27,19 +27,23 @@ export function AnalysisViewer({ analysis, moment, onMomentChange }) {
         ) : (
           <>
             <span className="viewer-badge">
-              {momentLabel(moment)}
+              {momentLabel(moment, analysis.kind)}
               {m?.time != null ? ` · ${m.time.toFixed(2)}초` : ''}
             </span>
             {m?.image_url ? (
-              <img src={m.image_url} alt={`${momentLabel(moment)} 순간의 자세와 관절 뼈대`} className="viewer-media" />
+              <img src={m.image_url} alt={`${momentLabel(moment, analysis.kind)} 순간의 자세와 관절 뼈대`} className="viewer-media" />
             ) : (
-              <p className="viewer-msg">이 장면 이미지를 만들지 못했어요.</p>
+              <p className="viewer-msg">
+                {analysis.files_missing
+                  ? '이 기록의 장면 이미지 파일이 서버에서 지워졌어요.'
+                  : '이 장면 이미지를 만들지 못했어요.'}
+              </p>
             )}
           </>
         )}
       </div>
       <div className="viewer-controls">
-        {!showVideo && <MomentChips value={moment} onChange={onMomentChange} />}
+        {!showVideo && <MomentChips value={moment} onChange={onMomentChange} kind={analysis.kind} />}
         {analysis.video_url && (
           <button type="button" className="text-button" onClick={() => setShowVideo((v) => !v)}>
             {showVideo ? '장면별로 보기' : '원본 영상 보기'}
@@ -51,10 +55,11 @@ export function AnalysisViewer({ analysis, moment, onMomentChange }) {
 }
 
 // 지표 4개 카드. 누르면 그 지표를 재는 장면으로 이동해요.
-export function MetricGrid({ metrics, previous, onPick }) {
+// kind: pitch 투구 / bat 타격 — 종류마다 지표 4개가 달라요
+export function MetricGrid({ metrics, previous, onPick, kind }) {
   return (
     <div className="metric-grid">
-      {METRICS.map((metric) => {
+      {metricsFor(kind).map((metric) => {
         const value = metrics?.[metric.key]
         const d = previous !== undefined ? deltaText(metric, value, previous?.[metric.key]) : null
         return (
@@ -65,10 +70,13 @@ export function MetricGrid({ metrics, previous, onPick }) {
             onClick={() => onPick?.(metric.moment)}
             title={metric.help}
           >
-            <span className="muted small">{metric.label}</span>
+            <span className="muted small">
+              {metric.label}
+              {metric.estimated && <span className="badge-estimate">추정</span>}
+            </span>
             <span className="num-lg">{formatValue(value, metric.unit)}</span>
             {d && <span className={`small ${d.changed ? 'text-after' : 'muted'}`}>{d.text}</span>}
-            <span className="tiny muted">{momentLabel(metric.moment)} 기준</span>
+            <span className="tiny muted">{momentLabel(metric.moment, kind)} 기준</span>
           </button>
         )
       })}

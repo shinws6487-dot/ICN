@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { getAnalysis, listAnalyses } from '../api.js'
+import { getAnalysis, listAnalyses, myAssignments } from '../api.js'
 import { useAuth } from '../auth.jsx'
+import BallSeam from '../components/BallSeam.jsx'
 import { ErrorBox, Loading, TabBar } from '../components/Common.jsx'
 import { ArrowRight, CameraIcon, ChevronRight } from '../components/Icons.jsx'
-import { METRICS, formatDate, formatDelta, pitchLabel, shortDate } from '../format.js'
+import { dueLabel, formatDate, formatDelta, metricsFor, pitchLabel, shortDate } from '../format.js'
 
 const STATUS = {
   done: { label: '분석 완료', className: 'badge badge-done' },
@@ -16,6 +17,7 @@ export default function Home() {
   const [items, setItems] = useState(null)
   const [latest, setLatest] = useState(null) // 가장 최근 완료 기록 (이전 기록 정보 포함)
   const [error, setError] = useState('')
+  const [tasks, setTasks] = useState([]) // 코치가 낸, 아직 안 한 과제
 
   useEffect(() => {
     let alive = true
@@ -30,6 +32,9 @@ export default function Home() {
         }
       })
       .catch((e) => alive && setError(e.message))
+    myAssignments()
+      .then((list) => alive && setTasks(list.filter((x) => !x.done_at)))
+      .catch(() => {})
     return () => {
       alive = false
     }
@@ -37,37 +42,61 @@ export default function Home() {
 
   return (
     <main className="page page-with-tabs">
-      <header className="home-header row-between">
-        <div className="stack-xs">
-          <span className="muted small">{user.nickname}님, 오늘도 한 구씩</span>
-          <h1>내 투구 노트</h1>
+      {/* 상단: 내야 잔디색 띠 + 오른쪽에 걸친 야구공 */}
+      <section className="home-hero">
+        <BallSeam className="hero-ball" />
+        <div className="hero-top">
+          <span className="hero-greet">{user.nickname}님, 오늘도 한 구씩</span>
+          <button type="button" className="text-button hero-logout" onClick={logout}>
+            로그아웃
+          </button>
         </div>
-        <button type="button" className="text-button muted" onClick={logout}>
-          로그아웃
-        </button>
-      </header>
-
-      <Link to="/upload" className="cta-card">
-        <span className="cta-icon">
-          <CameraIcon />
-        </span>
-        <span className="cta-text">
-          <strong>새 투구 영상 분석하기</strong>
-          <span>측면에서 찍은 영상 1개면 충분해요</span>
-        </span>
-        <ChevronRight />
-      </Link>
+        <h1>내 야구 노트</h1>
+        <Link to="/upload" className="hero-cta">
+          <span className="hero-cta-icon">
+            <CameraIcon />
+          </span>
+          <span className="hero-cta-text">
+            <strong>새 영상 분석하기</strong>
+            <span>투구·타격 영상 1개면 충분해요</span>
+          </span>
+          <ChevronRight />
+        </Link>
+      </section>
 
       <ErrorBox message={error} />
       {!items && !error && <Loading />}
 
+      {tasks.length > 0 && (
+        <Link to="/assignments" className="card row-card task-cta">
+          <span className="row-text">
+            <strong>코치 과제 {tasks.length}개</strong>
+            <span className="muted small">
+              {tasks[0].title}
+              {tasks[0].due_date ? ` · ${dueLabel(tasks[0].due_date)}` : ''}
+            </span>
+          </span>
+          <ChevronRight />
+        </Link>
+      )}
+
       {latest && <ChangeSummary latest={latest} />}
+
+      {items && items.filter((a) => a.status === 'done').length >= 2 && (
+        <Link to="/trends" className="card row-card">
+          <span className="row-text">
+            <strong>지표 흐름 보기</strong>
+            <span className="muted small">기록이 쌓이며 보폭·팔 각도 등이 어떻게 움직였는지 그래프로 봐요</span>
+          </span>
+          <ChevronRight />
+        </Link>
+      )}
 
       {items && (
         <section className="section">
           <h2>최근 분석</h2>
           {items.length === 0 && (
-            <p className="card empty">아직 기록이 없어요. 첫 투구 영상을 올려 보세요.</p>
+            <p className="card empty">아직 기록이 없어요. 첫 투구·타격 영상을 올려 보세요.</p>
           )}
           <div className="card-list two-col">
             {items.map((a) => (
@@ -92,7 +121,7 @@ function ChangeSummary({ latest }) {
       </section>
     )
   }
-  const shown = METRICS.slice(0, 3)
+  const shown = metricsFor(latest.kind).slice(0, 3)
   return (
     <section className="section">
       <h2>지난 분석 대비 변화</h2>
@@ -111,7 +140,9 @@ function ChangeSummary({ latest }) {
             return (
               <div key={m.key} className="mini-metric">
                 <span className="muted small">{m.short}</span>
-                <span className={`num ${changed ? 'num-after' : ''}`}>{formatDelta(d, m.unit)}</span>
+                <span className={`num ${changed ? 'num-after' : ''}`}>
+                  <NumWithUnit text={formatDelta(d, m.unit)} unit={m.unit} />
+                </span>
               </div>
             )
           })}
@@ -140,9 +171,21 @@ function AnalysisRow({ a }) {
         <span className="muted small">
           {formatDate(a.created_at)}
           {a.status === 'done' ? ` · 피드백 ${a.feedback_count}개` : ''}
+          {a.reliability === 'low' ? ' · 신뢰도 낮음' : ''}
         </span>
       </span>
       <span className={status.className}>{status.label}</span>
     </Link>
+  )
+}
+
+// "+0.5키/초"처럼 긴 단위는 숫자 옆에 작게 붙여서, 좁은 칸에서도 한 줄로 보이게 해요.
+function NumWithUnit({ text, unit }) {
+  if (!unit || !text.endsWith(unit)) return text
+  return (
+    <>
+      {text.slice(0, -unit.length)}
+      <span className="num-unit">{unit}</span>
+    </>
   )
 }

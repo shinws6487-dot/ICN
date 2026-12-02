@@ -70,7 +70,7 @@ export default function Analyzing() {
       </div>
 
       <div className="center-text" aria-live="polite">
-        <h1>{failed ? '분석하지 못했어요' : '투구 동작을 분석하고 있어요'}</h1>
+        <h1>{failed ? '분석하지 못했어요' : a?.kind === 'bat' ? '스윙 동작을 분석하고 있어요' : '투구 동작을 분석하고 있어요'}</h1>
         {!failed && <span className="muted-dark small">보통 30초~1분 정도 걸려요</span>}
       </div>
 

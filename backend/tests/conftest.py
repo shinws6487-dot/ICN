@@ -20,7 +20,9 @@ import pytest  # noqa: E402
 def _reset_join_limits():
     """테스트끼리 '틀린 초대 코드 횟수'가 이어지지 않게 매번 지워요.
     (테스트 클라이언트는 모두 같은 IP 로 보여서, 안 지우면 다른 테스트가 막힐 수 있어요)"""
+    from app.routers.auth import LOGIN_LIMIT_IP, LOGIN_LIMIT_USER, LOGIN_LIMIT_USER_IP, SIGNUP_LIMIT_IP
     from app.routers.community import JOIN_LIMIT_IP, JOIN_LIMIT_USER
-    JOIN_LIMIT_USER.reset()
-    JOIN_LIMIT_IP.reset()
+    for limiter in (JOIN_LIMIT_USER, JOIN_LIMIT_IP, LOGIN_LIMIT_USER_IP, LOGIN_LIMIT_USER, LOGIN_LIMIT_IP,
+                    SIGNUP_LIMIT_IP):
+        limiter.reset()
     yield

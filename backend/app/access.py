@@ -26,11 +26,29 @@ def require_member(db: Session, group_id: int, user: User) -> tuple[Group, Membe
     return group, m
 
 
+def require_staff(db: Session, group_id: int, user: User) -> tuple[Group, Membership]:
+    """팀장 또는 코치만 (과제 내기·과제 현황 보기)."""
+    group, m = require_member(db, group_id, user)
+    if m.role not in ("owner", "coach"):
+        raise HTTPException(403, "팀장이나 코치만 할 수 있어요.")
+    return group, m
+
+
+def is_staff(m: Membership | None) -> bool:
+    return m is not None and m.role in ("owner", "coach")
+
+
 def require_owner(db: Session, group_id: int, user: User) -> tuple[Group, Membership]:
     group, m = require_member(db, group_id, user)
     if m.role != "owner":
         raise HTTPException(403, "팀장만 할 수 있어요.")
     return group, m
+
+
+def my_group_ids(db: Session, user: User) -> set[int]:
+    """지금 내가 팀원으로 있는 팀들. 알림 등 '여러 팀을 한 번에 보는' 기능은 이 범위 안만 보여 줘요.
+    (팀에서 나가면 그 팀의 글·댓글은 더 이상 안 보여요)"""
+    return set(db.exec(select(Membership.group_id).where(Membership.user_id == user.id)).all())
 
 
 def can_view_analysis(db: Session, a: Analysis, user: User) -> bool:

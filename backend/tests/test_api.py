@@ -62,7 +62,7 @@ def test_full_flow(video_file):
 
     d = c.get(f"/api/analyses/{first_id}").json()
     assert d["status"] == "done", d["error"]
-    assert set(d["metrics"]) == {"stride_pct", "hip_shoulder_sep", "trunk_tilt", "arm_slot"}
+    assert set(d["metrics"]) == {"stride_pct", "hip_shoulder_sep", "trunk_tilt", "arm_angle"}
     assert d["feedback"][0]["title"] == "첫 기록이 저장됐어요"
     img = d["moments"]["foot_plant"]["image_url"]
     assert img and c.get(img).status_code == 200

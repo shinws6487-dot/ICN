@@ -54,8 +54,8 @@ export default function AuthPage({ mode }) {
     <main className="page auth-page">
       <div className="auth-brand">
         <img src="/icons/icon-192.png" alt="" width="64" height="64" />
-        <h1>투구 노트</h1>
-        <p className="muted small">투구 폼 변화를 기록하고, 팀원과 의견을 나눠요</p>
+        <h1>야구 노트</h1>
+        <p className="muted small">투구·타격 폼 변화를 기록하고, 팀원과 의견을 나눠요</p>
       </div>
 
       <form className="card auth-card" onSubmit={submit}>

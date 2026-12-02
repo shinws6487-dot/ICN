@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { toggleLike } from '../api.js'
 import { Avatar, RoleBadge } from './Common.jsx'
 import { CommentIcon, HeartIcon } from './Icons.jsx'
-import { METRICS, formatDate, formatValue, handLabel, pitchLabel, timeAgo } from '../format.js'
+import { formatDate, formatValue, handLabel, metricsFor, pitchLabel, timeAgo } from '../format.js'
 
 export function PostAuthor({ post }) {
   return (
@@ -55,13 +55,13 @@ export default function PostCard({ post, onChange }) {
         {post.body && <p className="post-body clamp">{post.body}</p>}
         {a && (
           <div className="post-analysis">
-            {a.thumbnail_url && <img src={a.thumbnail_url} alt="공유한 투구의 발 착지 장면" />}
+            {a.thumbnail_url && <img src={a.thumbnail_url} alt={`공유한 ${a.kind === 'bat' ? '타격' : '투구'}의 발 착지 장면`} />}
             <div className="post-analysis-info">
               <span className="small strong">
-                {formatDate(a.created_at)} · {pitchLabel(a)} · {handLabel(a.hand)}
+                {formatDate(a.created_at)} · {pitchLabel(a)} · {handLabel(a.hand, a.kind)}
               </span>
               <div className="mini-metrics">
-                {METRICS.map((m) => (
+                {metricsFor(a.kind).map((m) => (
                   <span key={m.key} className="tiny">
                     <span className="muted">{m.short}</span> <strong>{formatValue(a.metrics?.[m.key], m.unit)}</strong>
                   </span>
