@@ -18,7 +18,7 @@ def test_wrong_password_is_blocked_after_ten_tries():
     u = signup(c)
     for _ in range(10):
         assert _login(c, u["username"], "wrong-pass").status_code == 401
-    r = _login(c, u["username"], "password123")       # 맞는 비밀번호여도 잠시 막혀요
+    r = _login(c, u["username"], "password123")       # 같은 곳에서는 맞는 비밀번호여도 잠시 막혀요
     assert r.status_code == 429
     assert "너무 여러 번" in r.json()["detail"] and int(r.headers["Retry-After"]) > 0
 
@@ -37,6 +37,35 @@ def test_lock_is_per_username():
         _login(c, a["username"], "wrong-pass")
     assert _login(c, a["username"], "password123").status_code == 429
     assert _login(c, b["username"], "password123").status_code == 200   # 다른 아이디는 괜찮아요
+
+
+def _client_from(ip: str) -> TestClient:
+    """다른 인터넷 연결(IP)에서 접속한 것처럼 보이는 테스트 클라이언트.
+    (11.x 는 사설 주소가 아니라서 IP 제한에 그대로 쓰여요)"""
+    return TestClient(app, client=(ip, 50000))
+
+
+def test_someone_else_cannot_lock_the_owner_out():
+    """남이 내 아이디로 10번 틀려도, 그 사람 IP 만 막히고 나는 내 IP 에서 들어갈 수 있어요."""
+    owner = _client_from("11.0.0.1")
+    u = signup(owner)
+    attacker = _client_from("11.0.0.66")
+    for _ in range(10):
+        assert _login(attacker, u["username"], "wrong-pass").status_code == 401
+    assert _login(attacker, u["username"], "password123").status_code == 429   # 공격한 쪽은 막혀요
+    assert _login(owner, u["username"], "password123").status_code == 200      # 주인은 괜찮아요
+
+
+def test_spreading_guesses_over_many_ips_is_still_limited(monkeypatch):
+    """IP 를 바꿔 가며 한 아이디를 찔러 봐도, 아이디 전체 횟수(실제 1시간 100번)에 걸려요.
+    테스트가 오래 걸리지 않게 한도를 15번으로 줄여서 확인해요."""
+    from app.routers.auth import LOGIN_LIMIT_USER
+    monkeypatch.setattr(LOGIN_LIMIT_USER, "max_failures", 15)
+    u = signup(_client_from("11.0.0.1"))
+    for i in range(15):                                  # 15개 IP 에서 1번씩 → IP 별 제한에는 안 걸려요
+        assert _login(_client_from(f"11.0.1.{i}"), u["username"], "wrong-pass").status_code == 401
+    r = _login(_client_from("11.0.2.1"), u["username"], "password123")
+    assert r.status_code == 429
 
 
 def test_signup_is_limited_per_ip_but_mistakes_do_not_count():

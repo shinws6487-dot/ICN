@@ -1,7 +1,11 @@
 """회원가입 · 로그인 · 로그아웃 · 내 정보.
 
 무작위 대입을 막는 횟수 제한 (서버 메모리에 세요. 서버를 다시 켜면 처음부터 세요)
-- 로그인: 같은 아이디로 15분에 10번, 같은 IP 로 15분에 30번 틀리면 잠시 막아요. 맞으면 안 세요.
+- 로그인: 틀린 횟수를 세 가지로 세요. 맞으면 안 세요.
+  · 같은 아이디를 같은 IP 에서 15분에 10번 → 그 IP 에서만 그 아이디를 잠시 막아요.
+    (아이디만으로 막으면, 남이 일부러 10번 틀려서 진짜 주인을 못 들어오게 할 수 있어요)
+  · 같은 아이디를 모든 IP 합쳐 1시간에 100번 → 여러 IP 로 나눠 비밀번호를 맞히려는 공격을 막아요.
+  · 같은 IP 에서 15분에 30번 → 한 곳에서 여러 아이디를 찔러 보는 걸 막아요.
 - 회원가입: 같은 IP 에서 1시간에 20개까지 만들 수 있어요 (아카데미가 한자리에서 같이 가입해도 되게).
 """
 import math
@@ -21,7 +25,8 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 USERNAME_RE = re.compile(r"^[a-z0-9_]{4,20}$")
 
-LOGIN_LIMIT_USER = FailureLimiter(max_failures=10, window_seconds=15 * 60)
+LOGIN_LIMIT_USER_IP = FailureLimiter(max_failures=10, window_seconds=15 * 60)   # 아이디 + IP 묶음
+LOGIN_LIMIT_USER = FailureLimiter(max_failures=100, window_seconds=60 * 60)     # 아이디 전체 (넉넉하게)
 LOGIN_LIMIT_IP = FailureLimiter(max_failures=30, window_seconds=15 * 60)
 SIGNUP_LIMIT_IP = FailureLimiter(max_failures=20, window_seconds=60 * 60)
 
@@ -90,8 +95,12 @@ def signup(body: SignupIn, request: Request, response: Response, db: Session = D
 @router.post("/login")
 def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_session)):
     username = body.username.strip().lower()
-    limits = [(LOGIN_LIMIT_USER, f"name:{username}")]
     ip_key = _ip_key(request)
+    # IP 를 모를 때(프록시 뒤 등)는 'ip:?' 한 묶음으로 세요 → 예전처럼 아이디별로 막히는 것과 같아요.
+    limits = [
+        (LOGIN_LIMIT_USER_IP, f"name:{username}|{ip_key or 'ip:?'}"),
+        (LOGIN_LIMIT_USER, f"name:{username}"),
+    ]
     if ip_key:
         limits.append((LOGIN_LIMIT_IP, ip_key))
     reserved = _reserve(limits, "로그인을 너무 여러 번 틀렸어요. {minutes}분 뒤에 다시 시도해 주세요.")
