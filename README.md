@@ -276,6 +276,19 @@ pytest
 
 화면 코드는 `cd frontend` → `npm run lint` (ESLint) 와 `npm run build` 로 확인해요.
 
+### 자동 검사 (GitHub Actions)
+
+PR 을 열거나 `main` 에 합칠 때마다 GitHub 서버가 위 확인을 대신 돌려요 (`.github/workflows/ci.yml`).
+
+| 검사 이름 | 하는 일 |
+|---|---|
+| 백엔드 테스트 (pytest) | 리눅스 + 파이썬 3.14 에서 `pip install -r requirements.txt` → `pytest` |
+| 화면 검사·빌드 (lint + build) | Node 24 에서 `npm ci` → `npm run lint` → `npm run build` |
+
+- 결과는 PR 화면 아래(초록 체크 / 빨간 X)와 저장소의 **Actions** 탭에서 봐요. 실패하면 그 줄을 눌러 어느 단계에서 왜 실패했는지 볼 수 있어요.
+- 브랜치 보호(Settings → Branches)에서 **Require status checks to pass** 를 켜고 위 두 검사 이름을 고르면, 검사에 실패한 PR 은 합칠 수 없어요.
+- 모델 파일·Ollama·실제 영상 없이 돌아가요. 새 패키지를 추가하면 `requirements.txt`·`package-lock.json` 에 꼭 들어가 있어야 CI 도 설치할 수 있어요.
+
 DB 표가 어떻게 이어져 있는지는 [docs/ERD.md](docs/ERD.md) 그림을 보세요.
 
 ## 7. 분석 원리

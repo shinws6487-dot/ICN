@@ -86,6 +86,8 @@ frontend/eslint.config.js  ESLint 설정 (npm run lint)
   - ESLint 경고를 끄는 주석(`eslint-disable`)은 이유를 알 때만, 주석에 이유를 같이 적어요.
   - 한 .jsx 파일은 화면 부품(컴포넌트)만 내보내요. 일반 함수·상수는 .js 파일로 (예: `authContext.js`, `cameraSupport.js`).
 - 새 npm/pip 패키지를 추가하면 나에게 `npm install` / `pip install -r requirements.txt` 를 다시 하라고 알려 주세요.
+- GitHub Actions(`.github/workflows/ci.yml`)가 PR 마다 위 확인(pytest, lint, build)을 리눅스에서 다시 돌려요.
+  그래서 테스트·코드에 Windows 에서만 되는 것(경로 `C:\`, 콘솔 인코딩 cp949 등)을 넣지 말아 주세요.
 - **DB 표 모양(models.py)을 바꿀 때**
   - **칸 추가**: 서버가 켜질 때 `app/db.py` 의 `add_missing_columns` 가 빠진 칸을 자동으로 넣어요 (`backend\data` 를 지우지 않아도 돼요).
     새 칸에는 **꼭 기본값**을 정해 주세요 (기존 기록에 들어갈 값). 기본값 없는 필수 칸은 자동으로 못 넣어요.
