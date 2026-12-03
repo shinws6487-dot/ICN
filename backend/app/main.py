@@ -10,6 +10,7 @@ API 문서: http://localhost:8000/docs
 - media.py      영상 · 장면 이미지 (권한 확인 후 전달)
 - notifications.py  새 댓글·새 과제 알림
 - assignments.py    코치 과제
+- ai.py             AI 코치 도우미 (Ollama + RAG)
 """
 from contextlib import asynccontextmanager
 
@@ -19,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import BASE_DIR, DEPLOY, FRONTEND_ORIGINS, api_doc_urls
 from .db import init_db
-from .routers import analyses, assignments, auth, community, media, notifications
+from .routers import ai, analyses, assignments, auth, community, media, notifications
 
 
 @asynccontextmanager
@@ -43,6 +44,7 @@ app.include_router(analyses.router)
 app.include_router(community.router)
 app.include_router(notifications.router)
 app.include_router(assignments.router)
+app.include_router(ai.router)
 app.include_router(media.router)
 
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { addComment, deleteComment, deletePost, getPost } from '../api.js'
+import AiCoach from '../components/AiCoach.jsx'
 import { AnalysisViewer, MetricGrid } from '../components/AnalysisViewer.jsx'
 import { Avatar, ErrorBox, Loading, PageHeader, RoleBadge } from '../components/Common.jsx'
 import { CommentIcon } from '../components/Icons.jsx'
@@ -68,6 +69,7 @@ export default function PostDetail() {
             </div>
           </div>
         ) : null}
+        {a?.status === 'done' && <AiCoach analysisId={a.id} />}
 
         <div className="post-actions">
           <LikeButton post={post} onChange={(p) => setPost({ ...post, ...p })} />

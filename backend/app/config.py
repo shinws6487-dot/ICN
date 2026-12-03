@@ -76,6 +76,21 @@ FRONTEND_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"] + [
 ]
 
 
+# ---------------------------------------------------------------------------
+# AI 코치 도우미 (수업 13~16강: RAG 챗봇). 지금은 내 PC 의 Ollama 만 써요 (영상·기록이 PC 밖으로 안 나가요).
+# 외부 AI(OpenAI 등)를 붙일 때는 AI_PROVIDER 를 바꾸고 app/ai/llm.py 에 새 연결을 추가해요.
+# ---------------------------------------------------------------------------
+AI_PROVIDER = os.environ.get("PITCH_NOTE_AI_PROVIDER", "ollama")       # 지금은 ollama 만
+OLLAMA_BASE = os.environ.get("PITCH_NOTE_OLLAMA_BASE", "http://localhost:11434")
+# 답을 쓰는 모델. 같은 질문으로 비교해 보니 한국어 모델 exaone3.5 가 규칙(방향 지키기·처방 안 하기)을 더 잘 지켰어요.
+# (exaone 은 비상업 연구용 라이선스라, 유료 서비스로 열 때는 qwen2.5:7b-instruct-q4_K_M 등으로 바꾸거나 라이선스를 확인해요)
+OLLAMA_CHAT_MODEL = os.environ.get("PITCH_NOTE_OLLAMA_CHAT_MODEL", "exaone3.5:7.8b")
+OLLAMA_EMBED_MODEL = os.environ.get("PITCH_NOTE_OLLAMA_EMBED_MODEL", "bge-m3")                     # 문장 → 숫자
+AI_TIMEOUT_SEC = int(os.environ.get("PITCH_NOTE_AI_TIMEOUT", "180"))   # PC 의 AI 는 답이 느릴 수 있어요
+KNOWLEDGE_DIR = BASE_DIR / "knowledge"        # AI 가 근거로 쓰는 문서 (.md)
+AI_CACHE_DIR = DATA_DIR / "ai"                # 문서 임베딩 캐시 (.npy) — 문서가 바뀌면 그 조각만 다시 만들어요
+
+
 def api_doc_urls(deploy: bool) -> dict:
     """FastAPI 의 API 설명서 주소. 배포할 때는 꺼요 (누구나 API 목록을 훑어보지 못하게).
     수업 10강에서 배포할 때 DEBUG 를 꺼서 에러 상세 화면을 숨긴 것과 같은 이유예요."""

@@ -19,6 +19,7 @@
 | 계정 | 회원가입·로그인 (아이디 + 닉네임 + 비밀번호), 로그인 상태는 HttpOnly 쿠키로 유지 |
 | 분석 | 바로 촬영 / 앨범에서 선택 → 분석 진행률 → 결과(장면·지표·피드백) → 비포·애프터 비교 |
 | 내 기록 | 메모·구종으로 검색, 투구·타격으로 걸러 보기, 지표 흐름 그래프, CSV(엑셀) 내려받기 |
+| AI 코치 도우미 | 내 PC 의 Ollama 로 돌아가는 RAG 챗봇. 정답 대신 살펴볼 방향, 같은 패턴이 반복되면 부담이 갈 수 있는 부위를 알려 줘요 |
 | 개인 정보 | 내 기록은 나만 봐요. 영상·장면 이미지도 권한을 확인한 뒤에만 보내요 |
 | 팀 | 팀 만들기(아카데미/동호회), 6자리 초대 코드로 참여, 초대 코드 공유·복사·새로 바꾸기 |
 | 역할 | 팀장(관리), 코치(댓글·글에 '코치' 표시), 팀원 |
@@ -72,6 +73,39 @@ pitch-note/
 - 테스트할 **휴대폰이나 태블릿** (PC와 같은 와이파이)
 
 ## 4. 실행하기
+
+### 명령 한 줄로 켜기 (추천)
+
+VS Code 터미널(맨 위 폴더 `C:\SWS\pitch-note`)에서:
+
+```powershell
+npm run dev:api
+```
+
+- 백엔드(8000)와 화면(5173)이 같이 켜지고, 한 터미널에 `[api]`·`[web]` 이름표를 붙여 보여 줘요.
+- **`Ctrl+C` 한 번**이면 둘 다 꺼져요. 한쪽이 오류로 꺼지면 다른 쪽도 같이 꺼요.
+- 이미 다른 터미널에서 켜 둔 서버가 있으면 "포트가 이미 쓰이고 있어요" 라고 알려 주고 멈춰요.
+- 파이썬은 프로젝트 옆 가상환경 `C:\SWS\penv` 를 자동으로 써요 (다른 곳이면 환경 변수 `PITCH_NOTE_PYTHON` 에 경로를 넣어요).
+- 실행 도우미는 `tools/dev.mjs` (새 패키지 없이 Node 기본 기능만 써요). `npm run dev` 도 같은 일을 해요.
+
+### VS Code 에서 한 번에 켜기 (단축키)
+
+`C:\SWS\pitch-note` 폴더를 VS Code 로 열고 **`Ctrl+Shift+B`** 를 누르면 서버(8000)와 화면(5173)이 같이 켜져요.
+터미널 패널에 두 창이 나란히 떠요. 끌 때는 터미널 오른쪽 위 휴지통 아이콘(또는 각 창에서 `Ctrl+C`).
+
+| 하고 싶은 것 | 방법 | 설정 파일 |
+|---|---|---|
+| 서버 + 화면 한 번에 켜기 | `Ctrl+Shift+B` (또는 `Ctrl+Shift+P` → "Tasks: Run Build Task") | `.vscode/tasks.json` |
+| 서버를 중단점 걸고 디버그 + 화면 | 왼쪽 '실행 및 디버그' → **야구 노트: 디버그로 전부 켜기** → `F5` | `.vscode/launch.json` |
+| 백엔드 테스트 | `Ctrl+Shift+P` → "Tasks: Run Test Task" → 백엔드 테스트 (pytest) | `.vscode/tasks.json` |
+| 화면 검사·빌드 | `Ctrl+Shift+P` → "Tasks: Run Task" → 화면 검사·빌드 (lint + build) | `.vscode/tasks.json` |
+
+- 가상환경은 프로젝트 옆의 `C:\SWS\penv` 를 써요 (`.vscode/settings.json`). 다른 곳에 만들었다면 그 파일의 경로를 고쳐요.
+- 이미 터미널에서 직접 켜 둔 서버가 있으면 먼저 꺼 주세요. 안 그러면 "Found another Vite dev process" 나 포트 사용 중 오류가 나요.
+- 디버그 모드는 코드를 고쳐도 자동으로 다시 켜지지 않아요 (중단점을 위해 `--reload` 를 빼서). 평소엔 `Ctrl+Shift+B` 를 쓰세요.
+- AI 코치 도우미를 쓰려면 Ollama 는 따로 켜 두세요 (윈도우 트레이의 Ollama 앱).
+
+### 터미널 2개로 직접 켜기
 
 터미널을 2개 열어서 하나는 서버, 하나는 화면을 띄워요.
 
@@ -166,6 +200,25 @@ Copy-Item .env.example .env      # 그다음 .env 를 열어 값을 고쳐요
 - 서버 회사 설정 화면에서 넣은 환경 변수가 `.env` 보다 먼저 적용돼요.
 - 지금 설정은 `http://localhost:8000/api/health` 에서 `deploy` 값으로 확인할 수 있어요.
 
+### AI 코치 도우미 (Ollama)
+
+수업 13~16강의 RAG 챗봇을 앱에 맞춘 기능이에요. 결과 화면·팀 게시글 아래 "AI 코치 도우미에게 물어보기", 홈의 "AI 코치 도우미".
+
+```powershell
+# 처음 한 번: Ollama 설치(https://ollama.com) 후 모델 두 개 내려받기
+ollama pull exaone3.5:7.8b     # 답을 쓰는 모델 (한국어)
+ollama pull bge-m3             # 문장을 숫자로 바꾸는 모델 (임베딩)
+```
+
+- Ollama 가 켜져 있으면 서버가 알아서 써요 (`http://localhost:11434`). 모델은 `.env` 의 `PITCH_NOTE_OLLAMA_*` 로 바꿔요.
+- 흐름: 질문 → `backend/knowledge/*.md` 에서 비슷한 조각 3개 찾기(임베딩·코사인 유사도) → 기록 요약과 함께 AI 에게 → 답
+- 처음 질문은 문서 임베딩(약 30초)과 모델 불러오기 때문에 1분쯤 걸려요. 그다음은 10~20초.
+  임베딩은 `backend/data/ai/` 에 캐시해서, 문서를 고치면 바뀐 조각만 다시 해요.
+- 약속: 정답 폼·운동 처방·진단·평가 말은 하지 않아요. 통증 이야기가 나오면 코드가 안전 안내를 꼭 붙여요.
+- 대화는 저장하지 않아요. 팀원이 공유된 기록을 물을 때는 그 선수의 다른 기록 정보를 AI 에게 넘기지 않아요.
+- 작은 모델(7~8B)이라 가끔 문서와 다르게 말할 수 있어요. 그래서 '근거로 쓴 앱 자료'를 답 아래에 같이 보여 줘요.
+- `exaone3.5` 는 비상업 연구용 라이선스예요. 유료 서비스로 열 때는 `qwen2.5:7b-instruct-q4_K_M` 등으로 바꾸거나 라이선스를 확인하세요.
+
 ### 서버 하나로 실행하고 싶다면
 
 ```bash
@@ -236,6 +289,19 @@ pytest
 - 내 기록 검색·CSV 내려받기, 남의 기록은 안 나오는지 (`test_search_export.py`)
 
 화면 코드는 `cd frontend` → `npm run lint` (ESLint) 와 `npm run build` 로 확인해요.
+
+### 자동 검사 (GitHub Actions)
+
+PR 을 열거나 `main` 에 합칠 때마다 GitHub 서버가 위 확인을 대신 돌려요 (`.github/workflows/ci.yml`).
+
+| 검사 이름 | 하는 일 |
+|---|---|
+| 백엔드 테스트 (pytest) | 리눅스 + 파이썬 3.14 에서 `pip install -r requirements.txt` → `pytest` |
+| 화면 검사·빌드 (lint + build) | Node 24 에서 `npm ci` → `npm run lint` → `npm run build` |
+
+- 결과는 PR 화면 아래(초록 체크 / 빨간 X)와 저장소의 **Actions** 탭에서 봐요. 실패하면 그 줄을 눌러 어느 단계에서 왜 실패했는지 볼 수 있어요.
+- 브랜치 보호(Settings → Branches)에서 **Require status checks to pass** 를 켜고 위 두 검사 이름을 고르면, 검사에 실패한 PR 은 합칠 수 없어요.
+- 모델 파일·Ollama·실제 영상 없이 돌아가요. 새 패키지를 추가하면 `requirements.txt`·`package-lock.json` 에 꼭 들어가 있어야 CI 도 설치할 수 있어요.
 
 DB 표가 어떻게 이어져 있는지는 [docs/ERD.md](docs/ERD.md) 그림을 보세요.
 
@@ -340,6 +406,8 @@ MediaPipe 는 **배트와 공을 찾지 못해서**, 컨택은 '두 손이 가�
 | GET | `/api/assignments/mine` | 내가 받은 과제 (모든 팀) |
 | POST | `/api/assignments/{id}/done` · `/undo` | 했어요 표시 / 되돌리기 (받은 사람만) |
 | GET / POST | `/api/notifications` · `/api/notifications/read` | 새 댓글·새 과제 알림 / 모두 읽음 |
+| GET | `/api/ai/status` | AI(Ollama)가 준비됐는지, 모델 이름 |
+| POST | `/api/ai/chat` | AI 에게 묻기 (`question`, `analysis_id` 선택, `history` 최근 대화) → 답·근거·안전 안내·먼저 볼 점 |
 
 ## 10. 다음 단계 아이디어
 

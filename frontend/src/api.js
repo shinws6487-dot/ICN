@@ -46,6 +46,11 @@ export function listAnalyses(status, filters = {}) {
   const qs = params.toString()
   return request(qs ? `/api/analyses?${qs}` : '/api/analyses')
 }
+// ----- AI 코치 도우미 (PC 의 Ollama) -----
+export const aiStatus = () => request('/api/ai/status')
+export const aiChat = ({ question, analysisId = null, history = [] }) =>
+  request('/api/ai/chat', { method: 'POST', json: { question, analysis_id: analysisId, history } })
+
 // 내 완료 기록 CSV 파일 주소 (링크로 열면 로그인 쿠키가 같이 가서 바로 내려받아져요)
 export const exportCsvUrl = (kind) => `/api/analyses/export.csv?kind=${kind}`
 export const getAnalysis = (id) => request(`/api/analyses/${id}`)

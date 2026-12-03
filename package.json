@@ -1,0 +1,9 @@
+{
+  "name": "pitch-note",
+  "private": true,
+  "description": "야구 노트 — 맨 위 폴더에서 쓰는 명령 모음 (화면 코드는 frontend/package.json)",
+  "scripts": {
+    "dev:api": "node tools/dev.mjs",
+    "dev": "node tools/dev.mjs"
+  }
+}

@@ -436,3 +436,21 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .record-search { display: flex; gap: 8px; }
 .record-search input { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); padding: 0 12px; font-size: 16px; }
 .record-search .small-button { flex: none; width: auto; padding: 0 16px; }
+
+/* AI 코치 도우미 */
+.ai-open { width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.ai-badge { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0;
+  border-radius: 999px; background: var(--brand); color: #fff; font-size: 12px; font-weight: 800; letter-spacing: 0.02em; }
+.ai-card strong .ai-badge { width: 24px; height: 24px; font-size: 10px; margin-right: 4px; vertical-align: middle; }
+.ai-card { display: flex; flex-direction: column; gap: 10px; }
+.ai-thread { display: flex; flex-direction: column; gap: 8px; }
+.ai-msg { max-width: 92%; border-radius: 14px; padding: 10px 12px; margin: 0; }
+.ai-msg-user { align-self: flex-end; background: var(--brand); color: #fff; }
+.ai-msg-ai { align-self: flex-start; background: var(--ground); border: 1px solid var(--line); }
+.ai-text { margin: 0; white-space: pre-wrap; line-height: 1.6; font-size: 14px; }
+.ai-safety { margin: 0 0 6px; padding: 8px 10px; border-radius: 10px; background: #fdecee; border-left: 4px solid var(--stitch); font-size: 13px; line-height: 1.5; }
+.ai-sources { margin-top: 6px; font-size: 12px; color: var(--ink-2); }
+.ai-sources ul { margin: 4px 0 0; padding-left: 16px; }
+.ai-card .chips .chip { text-align: left; }
+.ai-notes { margin: 0 0 6px; padding: 8px 10px; border-radius: 10px; background: var(--brand-soft); font-size: 13px; line-height: 1.5; }
+.ai-notes ul { margin: 4px 0 0; padding-left: 16px; }

@@ -82,6 +82,15 @@ export default function Home() {
 
       {latest && <ChangeSummary latest={latest} />}
 
+      <Link to="/ai" className="card row-card">
+        <span className="ai-badge" aria-hidden="true">AI</span>
+        <span className="row-text">
+          <strong>AI 코치 도우미</strong>
+          <span className="muted small">정답 대신 살펴볼 방향, 반복될 때 부담이 갈 수 있는 부위를 알려 줘요</span>
+        </span>
+        <ChevronRight />
+      </Link>
+
       {items && items.filter((a) => a.status === 'done').length >= 2 && (
         <Link to="/trends" className="card row-card">
           <span className="row-text">
