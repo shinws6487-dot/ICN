@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "백엔드 디버그 (중단점)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["app.main:app", "--port", "8000"],
+      "cwd": "${workspaceFolder}/backend",
+      "python": "${workspaceFolder}/../penv/Scripts/python.exe",
+      "env": { "PYTHONIOENCODING": "utf-8" },
+      "justMyCode": true,
+      "console": "integratedTerminal"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "야구 노트: 디버그로 전부 켜기",
+      "configurations": ["백엔드 디버그 (중단점)"],
+      "preLaunchTask": "화면 서버 (5173)",
+      "stopAll": true
+    }
+  ]
+}

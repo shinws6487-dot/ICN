@@ -1,0 +1,74 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "야구 노트: 전부 켜기",
+      "detail": "백엔드(8000)와 화면(5173)을 한 번에 켜요. 단축키 Ctrl+Shift+B",
+      "dependsOn": ["백엔드 서버 (8000)", "화면 서버 (5173)"],
+      "dependsOrder": "parallel",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "백엔드 서버 (8000)",
+      "detail": "backend 폴더에서 uvicorn app.main:app --reload (가상환경 penv 의 파이썬)",
+      "type": "process",
+      "command": "${workspaceFolder}/../penv/Scripts/python.exe",
+      "args": ["-m", "uvicorn", "app.main:app", "--reload"],
+      "options": {
+        "cwd": "${workspaceFolder}/backend",
+        "env": { "PYTHONIOENCODING": "utf-8" }
+      },
+      "isBackground": true,
+      "presentation": { "group": "dev", "panel": "dedicated", "reveal": "always", "clear": true },
+      "problemMatcher": {
+        "owner": "uvicorn",
+        "pattern": { "regexp": "^__never_matches__$", "file": 1, "line": 2, "message": 3 },
+        "background": {
+          "activeBegin": true,
+          "beginsPattern": "Will watch for changes|Started server process|Reloading",
+          "endsPattern": "Application startup complete|Uvicorn running on"
+        }
+      }
+    },
+    {
+      "label": "화면 서버 (5173)",
+      "detail": "frontend 폴더에서 npm run dev (같은 와이파이 휴대폰은 Network 주소로)",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/frontend" },
+      "isBackground": true,
+      "presentation": { "group": "dev", "panel": "dedicated", "reveal": "always", "clear": true },
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^__never_matches__$", "file": 1, "line": 2, "message": 3 },
+        "background": {
+          "activeBegin": true,
+          "beginsPattern": "VITE|vite",
+          "endsPattern": "ready in|Local:"
+        }
+      }
+    },
+    {
+      "label": "백엔드 테스트 (pytest)",
+      "detail": "cd backend && pytest",
+      "type": "process",
+      "command": "${workspaceFolder}/../penv/Scripts/python.exe",
+      "args": ["-m", "pytest", "-q"],
+      "options": { "cwd": "${workspaceFolder}/backend", "env": { "PYTHONIOENCODING": "utf-8" } },
+      "group": { "kind": "test", "isDefault": true },
+      "presentation": { "panel": "shared", "reveal": "always", "clear": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "화면 검사·빌드 (lint + build)",
+      "detail": "cd frontend && npm run lint && npm run build",
+      "type": "shell",
+      "command": "npm run lint; if ($?) { npm run build }",
+      "options": { "cwd": "${workspaceFolder}/frontend", "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "group": "test",
+      "presentation": { "panel": "shared", "reveal": "always", "clear": true },
+      "problemMatcher": []
+    }
+  ]
+}

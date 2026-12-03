@@ -71,7 +71,9 @@ frontend/eslint.config.js  ESLint 설정 (npm run lint)
 ## 내 PC 실행 환경 (Windows)
 - 프로젝트 위치: `C:\SWS\pitch-note`
 - 파이썬 가상환경: `C:\SWS\penv` (Python 3.14) → 활성화: `C:\SWS\penv\Scripts\activate`
-- 터미널 2개를 같이 켜요.
+- **VS Code 에서 `Ctrl+Shift+B`** 한 번이면 백엔드·프론트가 같이 켜져요 (`.vscode/tasks.json`, 디버그는 `launch.json` 의 F5).
+  `.vscode` 설정은 가상환경을 `${workspaceFolder}/../penv` (= `C:\SWS\penv`) 로 찾아요.
+- 직접 켤 때는 터미널 2개를 같이 켜요.
   - 백엔드: `cd C:\SWS\pitch-note\backend` → `uvicorn app.main:app --reload` (8000번)
   - 프론트: `cd C:\SWS\pitch-note\frontend` → `npm run dev` (5173번, `host: true` 라 같은 와이파이 휴대폰에서 Network 주소로 접속)
 - **uvicorn 은 반드시 backend 폴더 안에서** 실행 (밖에서 하면 `No module named 'app'`).

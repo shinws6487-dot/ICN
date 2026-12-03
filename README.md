@@ -74,6 +74,25 @@ pitch-note/
 
 ## 4. 실행하기
 
+### VS Code 에서 한 번에 켜기 (추천)
+
+`C:\SWS\pitch-note` 폴더를 VS Code 로 열고 **`Ctrl+Shift+B`** 를 누르면 서버(8000)와 화면(5173)이 같이 켜져요.
+터미널 패널에 두 창이 나란히 떠요. 끌 때는 터미널 오른쪽 위 휴지통 아이콘(또는 각 창에서 `Ctrl+C`).
+
+| 하고 싶은 것 | 방법 | 설정 파일 |
+|---|---|---|
+| 서버 + 화면 한 번에 켜기 | `Ctrl+Shift+B` (또는 `Ctrl+Shift+P` → "Tasks: Run Build Task") | `.vscode/tasks.json` |
+| 서버를 중단점 걸고 디버그 + 화면 | 왼쪽 '실행 및 디버그' → **야구 노트: 디버그로 전부 켜기** → `F5` | `.vscode/launch.json` |
+| 백엔드 테스트 | `Ctrl+Shift+P` → "Tasks: Run Test Task" → 백엔드 테스트 (pytest) | `.vscode/tasks.json` |
+| 화면 검사·빌드 | `Ctrl+Shift+P` → "Tasks: Run Task" → 화면 검사·빌드 (lint + build) | `.vscode/tasks.json` |
+
+- 가상환경은 프로젝트 옆의 `C:\SWS\penv` 를 써요 (`.vscode/settings.json`). 다른 곳에 만들었다면 그 파일의 경로를 고쳐요.
+- 이미 터미널에서 직접 켜 둔 서버가 있으면 먼저 꺼 주세요. 안 그러면 "Found another Vite dev process" 나 포트 사용 중 오류가 나요.
+- 디버그 모드는 코드를 고쳐도 자동으로 다시 켜지지 않아요 (중단점을 위해 `--reload` 를 빼서). 평소엔 `Ctrl+Shift+B` 를 쓰세요.
+- AI 코치 도우미를 쓰려면 Ollama 는 따로 켜 두세요 (윈도우 트레이의 Ollama 앱).
+
+### 터미널 2개로 직접 켜기
+
 터미널을 2개 열어서 하나는 서버, 하나는 화면을 띄워요.
 
 ### ① 서버 (backend)
