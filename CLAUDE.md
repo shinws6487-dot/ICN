@@ -71,6 +71,8 @@ frontend/eslint.config.js  ESLint 설정 (npm run lint)
 ## 내 PC 실행 환경 (Windows)
 - 프로젝트 위치: `C:\SWS\pitch-note`
 - 파이썬 가상환경: `C:\SWS\penv` (Python 3.14) → 활성화: `C:\SWS\penv\Scripts\activate`
+- **맨 위 폴더에서 `npm run dev:api`** 한 줄이면 백엔드·프론트가 같이 켜지고 `Ctrl+C` 한 번에 둘 다 꺼져요
+  (`package.json` → `tools/dev.mjs`, 새 패키지 없음).
 - **VS Code 에서 `Ctrl+Shift+B`** 한 번이면 백엔드·프론트가 같이 켜져요 (`.vscode/tasks.json`, 디버그는 `launch.json` 의 F5).
   `.vscode` 설정은 가상환경을 `${workspaceFolder}/../penv` (= `C:\SWS\penv`) 로 찾아요.
 - 직접 켤 때는 터미널 2개를 같이 켜요.
