@@ -13,6 +13,7 @@ import GroupMembers from './pages/GroupMembers.jsx'
 import NewPost from './pages/NewPost.jsx'
 import PostDetail from './pages/PostDetail.jsx'
 import Notifications from './pages/Notifications.jsx'
+import AiPage from './pages/AiPage.jsx'
 import MyAssignments from './pages/MyAssignments.jsx'
 import TeamAssignments from './pages/TeamAssignments.jsx'
 
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/result/:id" element={guard(<Result />)} />
         <Route path="/compare" element={guard(<Compare />)} />
         <Route path="/trends" element={guard(<Trends />)} />
+        <Route path="/ai" element={guard(<AiPage />)} />
 
         <Route path="/community" element={guard(<Community />)} />
         <Route path="/community/new" element={guard(<NewPost />)} />

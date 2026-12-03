@@ -18,6 +18,13 @@
 - **"정답 폼"을 추천하지 않아요.** 지난 기록과 비교해 무엇이 *달라졌는지*만 알려 줘요. 판단은 선수·코치가 해요.
   - 피드백 태그: `change`(달라졌어요) / `keep`(유지돼요) / `check`(살펴볼 점). "좋아졌어요" 같은 평가는 쓰지 않아요.
   - 결과·비교 화면에 "참고용, 폼 교정은 코치와 상의" 문구를 유지해요.
+- **AI 코치 도우미**(2026-12 사용자 결정): 정답 대신 '방향'을 알려 주고, 같은 패턴이 계속 반복되면
+  어느 부위에 부담(부상 위험)이 갈 수 있는지 '개념'으로 알려 줘요. 진단·운동 처방·평가 말(좋다/나쁘다)은 하지 않아요.
+  - 지금은 내 PC 의 **Ollama** 만 (기록이 PC 밖으로 안 나가요). 외부 AI 키는 사용자가 다시 말해 줄 때 붙여요
+    (그때는 기록이 외부로 나간다는 점을 화면·개인정보 안내에 꼭 알려야 해요).
+  - 통증 단어·통증 기록이 있으면 AI 답과 상관없이 **코드가** 안전 안내를 붙여요 (`app/ai/coach.py` 의 `PAIN_WORDS`).
+  - "먼저 볼 점"(폼이 바뀜·변화가 너무 큼·신뢰도 낮음)도 코드가 계산해서 화면에 따로 보여 줘요.
+  - AI 근거 문서는 `backend/knowledge/*.md`. 부상 관련 문장은 "~할 수 있어요/알려져 있어요"처럼 가능성으로만 써요.
 - 센서 대신 **스마트폰 영상 + MediaPipe** 로 시작 (나중에 손목 IMU 센서 1개 연동 계획).
 - 커뮤니티는 **초대 코드로만 들어가는 비공개 팀**. 투구 영상은 신체 정보라 전체 공개 기능은 만들지 않아요.
 - **휴대폰·태블릿 전용**: PC 브라우저는 QR 안내 화면(`DeviceGate.jsx`). 개발 모드에서만 "이 PC에서 계속 보기" 버튼.
@@ -36,7 +43,10 @@ backend/app/
   routers/community.py    팀·게시글·댓글·좋아요
   routers/assignments.py  코치 과제 / routers/notifications.py 새 댓글·새 과제 알림
   reliability.py          분석 신뢰도 (높음·보통·낮음)
-  config.py               설정 (backend/.env 읽기, 배포 스위치 PITCH_NOTE_DEPLOY) — 예시는 backend/.env.example
+  config.py               설정 (backend/.env 읽기, 배포 스위치 PITCH_NOTE_DEPLOY, AI 모델) — 예시는 backend/.env.example
+  ai/llm.py knowledge.py coach.py   AI 코치 도우미: Ollama 연결 / 문서 조각·임베딩 캐시·검색(RAG) / 규칙·기록 요약
+  routers/ai.py           /api/ai/status, /api/ai/chat
+backend/knowledge/        AI 가 근거로 쓰는 문서 (.md, '## 절' 단위로 잘라요. 고치면 바뀐 조각만 다시 임베딩)
   routers/media.py        영상·장면 이미지 (권한 확인 후 전달)
   security.py access.py   로그인 세션 / 볼 수 있는 권한 규칙
   models.py serializers.py
@@ -51,7 +61,8 @@ backend/tests/            pytest (가짜 투구 동작으로 모델 없이 돌�
 docs/ERD.md               DB 표 관계 그림 (models.py 를 바꾸면 같이 고쳐 주세요)
 frontend/src/
   pages/                  Home, Upload, Analyzing, Result, Compare, Trends(지표 흐름), AuthPage,
-                          Community, GroupFeed, GroupMembers, NewPost, PostDetail, Notifications(새 댓글)
+                          Community, GroupFeed, GroupMembers, NewPost, PostDetail, Notifications(새 댓글), AiPage(/ai)
+  components/AiCoach.jsx  AI 대화창 (결과 화면·팀 게시글·AI 페이지에서 같이 써요)
   components/             DeviceGate, AnalysisViewer, PostCard, CameraGuide(촬영 도우미), Common, Icons
   auth.jsx authContext.js(useAuth) api.js format.js styles.css
 frontend/eslint.config.js  ESLint 설정 (npm run lint)
@@ -123,3 +134,4 @@ frontend/eslint.config.js  ESLint 설정 (npm run lint)
 3. 신고·차단, 개인정보 처리방침, 만 14세 미만 보호자 동의 (실서비스 전 필수)
 4. 알림을 앱 밖(휴대폰 푸시)으로도 보내기 — 지금은 앱 안 배지·목록만 (지표 흐름 그래프·새 댓글 알림은 완료)
 5. https 배포 (PWA 설치 가능하게) — 잠깐 확인은 cloudflared 임시 터널 (README 5번)
+6. AI 코치 도우미: 외부 AI 키(OpenAI 등) 연결 — 사용자가 다시 말해 줄 때 (`app/ai/llm.py` 에 같은 모양의 클래스 추가), 실제 선수·코치 피드백으로 knowledge 문서 다듬기
