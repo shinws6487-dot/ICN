@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
-import { useAuth } from '../auth.jsx'
+import { useAuth } from '../authContext.js'
 import { ErrorBox } from '../components/Common.jsx'
 
 // 로그인 뒤 돌아갈 주소(?next=...)는 '이 앱 안의 주소'만 받아요.

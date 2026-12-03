@@ -165,7 +165,13 @@ function CommentForm({ postId, hasAnalysis, kind, currentMoment, onAdded }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  useEffect(() => setMoment(currentMoment), [currentMoment])
+  // 위에서 보던 장면(currentMoment)이 바뀌면 댓글을 달 장면도 그 장면으로 맞춰요.
+  // useEffect 로 하면 화면을 한 번 더 그려서, 그리는 도중에 '지난번 값'과 비교해 바로 맞춰요.
+  const [lastCurrent, setLastCurrent] = useState(currentMoment)
+  if (currentMoment !== lastCurrent) {
+    setLastCurrent(currentMoment)
+    setMoment(currentMoment)
+  }
 
   async function submit(e) {
     e.preventDefault()

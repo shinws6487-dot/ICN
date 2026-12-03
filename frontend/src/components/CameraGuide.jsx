@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { pickType } from './cameraSupport.js'
 
 // 촬영 도우미: 앱 안에서 카메라를 열고, 화면 위에 '사람이 들어갈 자리'와 '바닥선'을 겹쳐 보여 줘요.
 // 처음부터 잘 찍으면 분석 정확도가 가장 크게 올라가요.
@@ -6,19 +7,6 @@ import { useEffect, useRef, useState } from 'react'
 // 브라우저 보안 규칙상 카메라는 https 주소(또는 localhost)에서만 열려요.
 // 같은 와이파이의 http://192.168... 주소에서는 안 되니, 그때는 기본 카메라 앱으로 찍어 주세요.
 const MAX_SEC = 15 // 서버는 20초까지 받아요. 투구·스윙 한 번이면 충분해서 여유 있게 끊어요.
-
-// 녹화 형식: 안드로이드 크롬은 webm, 아이폰 사파리는 mp4 를 만들어요.
-function pickType() {
-  if (typeof MediaRecorder === 'undefined') return null
-  for (const t of ['video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm']) {
-    if (MediaRecorder.isTypeSupported(t)) return t
-  }
-  return ''
-}
-
-export function cameraGuideSupported() {
-  return Boolean(window.isSecureContext && navigator.mediaDevices?.getUserMedia && pickType() !== null)
-}
 
 export default function CameraGuide({ onDone, onClose, kind = 'pitch' }) {
   const videoRef = useRef(null)

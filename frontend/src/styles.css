@@ -431,3 +431,8 @@ button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible
 .guide summary h2 { margin-bottom: 0; }
 .guide[open] summary { margin-bottom: 12px; }
 .guide:not([open]) summary h2::after { content: " ▾"; color: var(--muted); font-size: 13px; }
+
+/* 내 기록 검색 */
+.record-search { display: flex; gap: 8px; }
+.record-search input { flex: 1; min-width: 0; height: 44px; border-radius: 12px; border: 1px solid var(--line-strong); background: var(--card); padding: 0 12px; font-size: 16px; }
+.record-search .small-button { flex: none; width: auto; padding: 0 16px; }

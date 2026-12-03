@@ -1,9 +1,8 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import * as api from './api.js'
+import { AuthContext, useAuth } from './authContext.js'
 import { Loading } from './components/Common.jsx'
-
-const AuthContext = createContext(null)
 
 // 앱 전체에서 "지금 로그인한 사람"을 알 수 있게 해 줘요.
 // user: undefined = 확인 중, null = 로그인 안 함, {id, nickname} = 로그인함
@@ -32,8 +31,6 @@ export function AuthProvider({ children }) {
   }
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
-
-export const useAuth = () => useContext(AuthContext)
 
 // 로그인해야 볼 수 있는 화면을 감싸요. 로그인 안 했으면 로그인 화면으로 보내고,
 // 로그인한 뒤에는 원래 가려던 화면(next)으로 돌아와요.

@@ -12,5 +12,9 @@ backend/models/*.task
 node_modules/
 frontend/dist/
 
+# 서버 설정 (비밀값이 들어갈 수 있어요). 예시는 backend/.env.example
+.env
+backend/.env
+
 # 데이터 백업 (scripts/check_data.py --backup) — 개인 영상이 들어 있어요
 backend/backups/

@@ -18,6 +18,7 @@
 |---|---|
 | 계정 | 회원가입·로그인 (아이디 + 닉네임 + 비밀번호), 로그인 상태는 HttpOnly 쿠키로 유지 |
 | 분석 | 바로 촬영 / 앨범에서 선택 → 분석 진행률 → 결과(장면·지표·피드백) → 비포·애프터 비교 |
+| 내 기록 | 메모·구종으로 검색, 투구·타격으로 걸러 보기, 지표 흐름 그래프, CSV(엑셀) 내려받기 |
 | 개인 정보 | 내 기록은 나만 봐요. 영상·장면 이미지도 권한을 확인한 뒤에만 보내요 |
 | 팀 | 팀 만들기(아카데미/동호회), 6자리 초대 코드로 참여, 초대 코드 공유·복사·새로 바꾸기 |
 | 역할 | 팀장(관리), 코치(댓글·글에 '코치' 표시), 팀원 |
@@ -116,6 +117,7 @@ npm run dev
   - 또는 크롬 개발자 도구(F12) → 기기 모드(Ctrl+Shift+M)에서 iPhone·iPad 를 고르면 그대로 열려요.
   - 빌드한 앱(`npm run build`)에는 이 개발용 버튼이 없어요.
 - Windows 에서 휴대폰 접속이 안 되면, 방화벽이 5173 포트를 막고 있는지 확인해 주세요.
+- 코드 검사: `npm run lint` (ESLint — 안 쓰는 변수, Hook 규칙 등을 찾아 줘요. 설정은 `frontend/eslint.config.js`)
 
 ### 데모 계정 (seed_demo.py 를 실행했다면)
 
@@ -144,6 +146,26 @@ npm run dev
 켠 채로 지우면 DB(기록)는 남고 영상·장면 사진만 지워져요. 그러면 결과·비교 화면에 사진이 안 나와요
 (화면에는 "사진 파일이 지워졌어요" 라고 안내해요).
 
+### 설정 파일 (.env) 과 배포 스위치
+
+서버 설정은 `backend/.env` 에 적어요. 예시 파일을 복사해서 쓰면 돼요.
+
+```powershell
+cd backend
+Copy-Item .env.example .env      # 그다음 .env 를 열어 값을 고쳐요
+```
+
+| 이름 | 뜻 |
+|---|---|
+| `PITCH_NOTE_DEPLOY` | `1` 이면 배포 모드: API 설명서(`/docs`) 숨기기 + 로그인 쿠키는 https 에서만 |
+| `PITCH_NOTE_SECURE_COOKIE` | `1` 이면 로그인 쿠키를 https 에서만 보내요 (배포 모드면 자동) |
+| `PITCH_NOTE_FRONTEND_ORIGINS` | 화면을 다른 주소에서 열 때 허용할 주소 (쉼표로 여러 개) |
+| `PITCH_NOTE_DATA_DIR` | 영상·DB 저장 폴더 (비우면 `backend/data`) |
+
+- `.env` 는 `.gitignore` 에 들어 있어 GitHub 에 올라가지 않아요. 비밀값은 `.env.example` 이 아니라 `.env` 에만 적어요.
+- 서버 회사 설정 화면에서 넣은 환경 변수가 `.env` 보다 먼저 적용돼요.
+- 지금 설정은 `http://localhost:8000/api/health` 에서 `deploy` 값으로 확인할 수 있어요.
+
 ### 서버 하나로 실행하고 싶다면
 
 ```bash
@@ -159,7 +181,7 @@ cd ../backend && uvicorn app.main:app --host 0.0.0.0
 같은 와이파이의 `http://192.168...` 주소에서는 앱은 잘 동작하지만 "홈 화면에 추가"가 앱처럼 열리지는 않아요.
 
 - 실제 배포: https 를 지원하는 곳(예: Render, Fly.io, 직접 서버 + Let's Encrypt)에 올리고,
-  환경 변수 `PITCH_NOTE_SECURE_COOKIE=1` 을 켜 주세요 (로그인 쿠키를 https 에서만 보내요).
+  `.env` 에 `PITCH_NOTE_DEPLOY=1` 을 켜 주세요 (API 설명서 숨기기 + 로그인 쿠키는 https 에서만).
 - 잠깐 테스트: 아래 "밖에서(5G·LTE) 휴대폰으로 보기"처럼 터널로 https 주소를 받아 볼 수 있어요.
 
 ### 밖에서(5G·LTE) 휴대폰으로 보기 — cloudflared 임시 터널
@@ -210,6 +232,12 @@ pytest
 - 개인 정보: 다른 사람의 기록·영상·장면 이미지에 접근 못 함
 - 커뮤니티: 팀 만들기·초대 코드 참여, 영상 공유, 장면 댓글, 좋아요, 팀 밖 사람 차단,
   역할 지정, 팀장 삭제 권한, 초대 코드 바꾸기, 팀 나가기, 팀 삭제
+- DB 규칙: 없는 팀에 글쓰기·정해지지 않은 값 막기 (`test_db_rules.py`), 설정 파일 읽기 (`test_config.py`)
+- 내 기록 검색·CSV 내려받기, 남의 기록은 안 나오는지 (`test_search_export.py`)
+
+화면 코드는 `cd frontend` → `npm run lint` (ESLint) 와 `npm run build` 로 확인해요.
+
+DB 표가 어떻게 이어져 있는지는 [docs/ERD.md](docs/ERD.md) 그림을 보세요.
 
 ## 7. 분석 원리
 
@@ -292,7 +320,8 @@ MediaPipe 는 **배트와 공을 찾지 못해서**, 컨택은 '두 손이 가�
 | POST | `/api/auth/signup` · `/login` · `/logout` | 회원가입 · 로그인 · 로그아웃 |
 | GET | `/api/auth/me` | 지금 로그인한 사람 |
 | POST | `/api/analyses` | 영상 업로드 (form: `video`, `hand` R/L, `pitch_type`, `memo`) → 분석 시작 |
-| GET | `/api/analyses` | 내 기록 목록 (`?status=done`) |
+| GET | `/api/analyses` | 내 기록 목록 (`?status=done`, `?kind=pitch`·`bat`, `?q=검색어` 메모·구종에서 찾기) |
+| GET | `/api/analyses/export.csv` | 내 완료 기록을 CSV 로 내려받기 (`?kind=pitch`·`bat`, 엑셀에서 한글이 안 깨지게 BOM 포함) |
 | GET / DELETE | `/api/analyses/{id}` | 내 기록 하나 보기 / 삭제 |
 | GET | `/api/compare?before=1&after=2` | 내 기록 두 개 비교 |
 | GET / POST | `/api/groups` | 내 팀 목록 / 팀 만들기 |

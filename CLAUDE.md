@@ -36,6 +36,7 @@ backend/app/
   routers/community.py    팀·게시글·댓글·좋아요
   routers/assignments.py  코치 과제 / routers/notifications.py 새 댓글·새 과제 알림
   reliability.py          분석 신뢰도 (높음·보통·낮음)
+  config.py               설정 (backend/.env 읽기, 배포 스위치 PITCH_NOTE_DEPLOY) — 예시는 backend/.env.example
   routers/media.py        영상·장면 이미지 (권한 확인 후 전달)
   security.py access.py   로그인 세션 / 볼 수 있는 권한 규칙
   models.py serializers.py
@@ -47,11 +48,13 @@ backend/app/
 backend/scripts/          download_model.py, seed_demo.py, check_data.py(점검·백업), reanalyze.py(다시 분석),
                           make_test_videos.py · check_accuracy.py (마네킹 영상으로 정확도 확인)
 backend/tests/            pytest (가짜 투구 동작으로 모델 없이 돌아감)
+docs/ERD.md               DB 표 관계 그림 (models.py 를 바꾸면 같이 고쳐 주세요)
 frontend/src/
   pages/                  Home, Upload, Analyzing, Result, Compare, Trends(지표 흐름), AuthPage,
                           Community, GroupFeed, GroupMembers, NewPost, PostDetail, Notifications(새 댓글)
   components/             DeviceGate, AnalysisViewer, PostCard, CameraGuide(촬영 도우미), Common, Icons
-  auth.jsx api.js format.js styles.css
+  auth.jsx authContext.js(useAuth) api.js format.js styles.css
+frontend/eslint.config.js  ESLint 설정 (npm run lint)
 ```
 
 ## 내 PC 실행 환경 (Windows)
@@ -66,13 +69,19 @@ frontend/src/
 
 ## 작업 규칙
 - 백엔드를 고치면 `cd backend && pytest` 로 테스트를 돌리고, 새 기능에는 테스트도 추가해 주세요.
-- 프론트를 고치면 `cd frontend && npm run build` 가 성공하는지 확인해 주세요.
+- 프론트를 고치면 `cd frontend && npm run lint` 와 `npm run build` 가 성공하는지 확인해 주세요.
+  - ESLint 경고를 끄는 주석(`eslint-disable`)은 이유를 알 때만, 주석에 이유를 같이 적어요.
+  - 한 .jsx 파일은 화면 부품(컴포넌트)만 내보내요. 일반 함수·상수는 .js 파일로 (예: `authContext.js`, `cameraSupport.js`).
 - 새 npm/pip 패키지를 추가하면 나에게 `npm install` / `pip install -r requirements.txt` 를 다시 하라고 알려 주세요.
 - **DB 표 모양(models.py)을 바꿀 때**
   - **칸 추가**: 서버가 켜질 때 `app/db.py` 의 `add_missing_columns` 가 빠진 칸을 자동으로 넣어요 (`backend\data` 를 지우지 않아도 돼요).
     새 칸에는 **꼭 기본값**을 정해 주세요 (기존 기록에 들어갈 값). 기본값 없는 필수 칸은 자동으로 못 넣어요.
   - **칸 이름 변경·삭제·종류 변경**은 자동으로 안 돼서 `backend\data` 폴더를 지워야 해요. 이럴 땐 꼭 알려 주세요.
   - 어느 쪽이든 models.py 를 바꿨다는 건 알려 주세요. (다음 단계로 Alembic 도입 예정)
+  - DB 규칙: 참조키 검사가 켜져 있어요 (`db.py` 의 `PRAGMA foreign_keys=ON`). 여러 표를 지울 때는
+    가리키는 쪽(댓글·과제 등)을 먼저 지우고 `db.flush()` 한 다음 부모(글·팀)를 지워요.
+    CHECK 규칙(`models.py` 의 `CheckConstraint`)은 표를 새로 만들 때만 붙어요.
+  - 표 관계가 바뀌면 `docs/ERD.md` 도 고쳐 주세요.
 - 권한 규칙을 지켜 주세요: 내 분석 기록은 나만, 팀에 공유한 기록은 그 팀원만 볼 수 있어요.
   새 API 를 만들면 `access.py` 의 규칙을 쓰고, 다른 사람이 못 보는지 테스트를 넣어 주세요.
 - 업로드 영상·DB(`backend/data/`)와 모델 파일은 git 에 올리지 않아요 (`.gitignore`).
@@ -104,6 +113,9 @@ frontend/src/
 - 컨디션(투구 수·피로·통증)은 지표 해석을 돕는 사실만 알려요. 통증이면 "코치·전문가와 먼저 상의" 카드가 맨 앞에 나와요.
 - 로그인(같은 아이디+같은 IP 15분 10번, 아이디 전체 1시간 100번, IP별 15분 30번)·회원가입(IP별 1시간 20개)·초대 코드는 횟수 제한이 있어요 (서버 메모리, 재시작하면 초기화).
 - https 로 들어오면 로그인 쿠키에 Secure 가 자동으로 붙어요 (cloudflared 터널 포함).
+- 설정은 `backend/.env` (예시 `.env.example`, git 에 안 올라감). `PITCH_NOTE_DEPLOY=1` 이면 /docs 숨김 + Secure 쿠키.
+  테스트는 `PITCH_NOTE_ENV_FILE=""` 로 내 PC 의 .env 를 읽지 않아요 (`tests/conftest.py`).
+- 내 기록 검색(`GET /api/analyses?q=&kind=`)과 CSV 내려받기(`/api/analyses/export.csv`)는 내 기록만 (`user_id` 조건).
 
 ## 다음에 하고 싶은 일 (우선순위 순)
 1. 실제 투구 영상으로 분석 정확도 확인·보정

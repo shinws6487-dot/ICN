@@ -8,7 +8,8 @@ import { VIDEO_KINDS, formatDate, formatDelta, formatValue, metricsFor, momentLa
 export default function Compare() {
   const [params, setParams] = useSearchParams()
   const [doneList, setDoneList] = useState(null)
-  const [data, setData] = useState(null)
+  // 비교 결과 + 어느 두 기록(before-after)의 결과인지 이름표. 고른 기록이 바뀌면 이름표가 달라져서 자동으로 '불러오는 중'이 돼요.
+  const [result, setResult] = useState(null)
   const [moment, setMoment] = useState('foot_plant')
   const [overlay, setOverlay] = useState(false)
   const [error, setError] = useState('')
@@ -40,11 +41,13 @@ export default function Compare() {
     }
   }, [doneList, list, kind, before, after, setParams])
 
+  const pairKey = `${before}-${after}`
+  const data = result?.key === pairKey ? result.value : null
+
   useEffect(() => {
     if (!before || !after) return
-    setData(null)
     getComparison(before, after)
-      .then(setData)
+      .then((value) => setResult({ key: `${before}-${after}`, value }))
       .catch((e) => setError(e.message))
   }, [before, after])
 
@@ -54,7 +57,7 @@ export default function Compare() {
   }
 
   function switchKind(k) {
-    setData(null)
+    setResult(null)
     setParams({ kind: k })    // 비교 대상은 그 종류의 최근 2개로 다시 골라요
   }
 

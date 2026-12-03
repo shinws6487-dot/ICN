@@ -6,7 +6,7 @@ const BYPASS_KEY = 'pn_desktop_ok'
 // 휴대폰·태블릿인지 확인해요.
 // - 휴대폰·안드로이드 태블릿: 브라우저 정보(userAgent)에 Mobile, Android, iPhone, iPad 등이 들어 있어요.
 // - 아이패드(iPadOS 13 이상): 맥처럼 보이지만 손가락 터치 지점이 여러 개(maxTouchPoints > 1)예요.
-export function isMobileOrTablet() {
+function isMobileOrTablet() {
   const ua = navigator.userAgent || ''
   if (navigator.userAgentData?.mobile) return true
   if (/Android|iPhone|iPad|iPod|Mobile|Tablet|Silk|Kindle/i.test(ua)) return true

@@ -103,6 +103,9 @@ def _delete_post(db: Session, post: Post) -> None:
         db.delete(c)
     for like in db.exec(select(PostLike).where(PostLike.post_id == post.id)).all():
         db.delete(like)
+    # 참조키 검사가 켜져 있어서, 글을 가리키는 댓글·좋아요를 '먼저' DB 에서 지워야 해요.
+    # flush = 지금까지 모아 둔 변경을 DB 에 바로 보내기 (확정(commit)은 아직 안 해요).
+    db.flush()
     db.delete(post)
 
 
@@ -306,6 +309,7 @@ def delete_group(group_id: int, user: User = Depends(current_user), db: Session 
         db.delete(a)
     for m in db.exec(select(Membership).where(Membership.group_id == group_id)).all():
         db.delete(m)
+    db.flush()   # 팀을 가리키는 글·과제·팀원을 먼저 지운 다음에 팀을 지워요 (참조키 검사)
     db.delete(g)
     db.commit()
 

@@ -37,7 +37,17 @@ export const signup = (username, nickname, password) =>
 export const logout = () => request('/api/auth/logout', { method: 'POST' })
 
 // ----- 내 분석 (투구·타격) -----
-export const listAnalyses = (status) => request(status ? `/api/analyses?status=${status}` : '/api/analyses')
+// filters: { kind: 'pitch' | 'bat', q: '검색어' } — 서버가 메모·구종에서 검색어를 찾아요 (수업 21강 검색 API)
+export function listAnalyses(status, filters = {}) {
+  const params = new URLSearchParams()
+  if (status) params.set('status', status)
+  if (filters.kind) params.set('kind', filters.kind)
+  if (filters.q?.trim()) params.set('q', filters.q.trim())
+  const qs = params.toString()
+  return request(qs ? `/api/analyses?${qs}` : '/api/analyses')
+}
+// 내 완료 기록 CSV 파일 주소 (링크로 열면 로그인 쿠키가 같이 가서 바로 내려받아져요)
+export const exportCsvUrl = (kind) => `/api/analyses/export.csv?kind=${kind}`
 export const getAnalysis = (id) => request(`/api/analyses/${id}`)
 export const deleteAnalysis = (id) => request(`/api/analyses/${id}`, { method: 'DELETE' })
 export const getComparison = (before, after) => request(`/api/compare?before=${before}&after=${after}`)

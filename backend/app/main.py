@@ -17,7 +17,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from .config import BASE_DIR, FRONTEND_ORIGINS
+from .config import BASE_DIR, DEPLOY, FRONTEND_ORIGINS, api_doc_urls
 from .db import init_db
 from .routers import analyses, assignments, auth, community, media, notifications
 
@@ -28,7 +28,8 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="야구 노트 API", version="0.3.0", lifespan=lifespan)
+# 배포 스위치(PITCH_NOTE_DEPLOY=1)를 켜면 /docs 같은 API 설명서를 숨겨요.
+app = FastAPI(title="야구 노트 API", version="0.3.0", lifespan=lifespan, **api_doc_urls(DEPLOY))
 app.add_middleware(
     CORSMiddleware,
     allow_origins=FRONTEND_ORIGINS,
@@ -47,7 +48,8 @@ app.include_router(media.router)
 
 @app.get("/api/health")
 def health():
-    return {"ok": True}
+    """서버가 살아 있는지 확인하는 주소 (배포한 서버를 점검할 때 써요)."""
+    return {"ok": True, "deploy": DEPLOY}
 
 
 # 프론트엔드를 빌드(npm run build)해 두었다면 같은 서버에서 화면도 보여 줘요.
